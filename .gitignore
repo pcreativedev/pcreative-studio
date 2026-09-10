@@ -132,6 +132,8 @@ web_shell_private.py
 pcreative_studio_private.py
 # --- Panel privado: administración de las webs del VPS (Plesk) ---
 vps_panel_private.py
+# --- Catálogo: los tres stacks de Pterodactyl (línea de producto, NO publicar) ---
+stacks_private.py
 # --- Scraper de catálogo de productos ---
 product_scraper.py
 catalog_panel.py

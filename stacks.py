@@ -4090,4 +4090,21 @@ def _build_agents() -> dict:
         }
 
 
+# ── Stacks privados, si están ────────────────────────────────────────────────
+#
+# Mismo patrón que `api_gateway_private` y `web_shell_private`: un módulo que
+# no viaja en el repo público y que, si está presente, añade sus entradas al
+# catálogo. Si no está, la aplicación funciona igual con un stack menos.
+#
+# 🔴 Va DESPUÉS de `STACKS`, no dentro. Metido dentro habría que tocar el
+# diccionario público cada vez que se añada uno privado, y ese es el camino por
+# el que un stack privado acaba en un commit público sin que nadie lo vea.
+try:
+    import stacks_private
+
+    STACKS.update(stacks_private.STACKS_PRIVADOS)
+except Exception:
+    pass
+
+
 AGENTS = _build_agents()
