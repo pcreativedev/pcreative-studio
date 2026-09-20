@@ -26,21 +26,32 @@ Cada stack tiene:
 #  así que una variable puesta en uno se ve en el siguiente.
 # ════════════════════════════════════════════════════════════════════
 
-# 🔴 Hace falta un clon de pcreative Commerce, y no hay forma de evitarlo:
-# los paquetes del contrato NO están publicados en npm, así que ni
-# `npx @pcreative/theme-contract` ni un rango de versión funcionan. Si no
-# aparece, se avisa y el setup SIGUE: abortar aquí deja al usuario sin
+# 🔴 REESCRITO 2026-09-20: el contrato YA está en npm
+# (`@pcreative/theme-contract` 2.0.0), así que el camino normal es `npx` y el
+# clon pasa a ser el respaldo. Antes se exigía el clon, que son 1,5 GB de
+# monorepo para pintar un escaparate: justo la fricción que mata a la mitad de
+# la gente antes del primer «hola mundo».
+#
+# El orden importa: primero se mira si hay clon (quien lo tiene suele estar
+# trabajando EN el contrato y quiere el suyo, no el de npm), y si no, npm. Si
+# falla todo se avisa y el setup SIGUE: abortar aquí deja al usuario sin
 # skills, sin MCP y sin agente, que es lo que de verdad aporta el programa.
 _PCC_LOCALIZAR_REPO = (
-    'PCC_DIR=""; '
+    'PCC_DIR=""; PCC_CMD=""; '
     'for __d in "$PCC_REPO" "$HOME/Proyectos/pcreative-commerce-rebrand" '
     '"$HOME/Proyectos/pcreative-commerce" "$HOME/pcreative-commerce"; do '
     '  if [ -n "$__d" ] && [ -f "$__d/packages/theme-contract/bin/pcc-theme.mjs" ]; then '
     '    PCC_DIR="$__d"; break; fi; done; '
-    'if [ -n "$PCC_DIR" ]; then echo "  contrato de tema: $PCC_DIR"; else '
-    '  echo "  ⚠  No encuentro un clon de pcreative Commerce."; '
-    '  echo "     Los paquetes del contrato no están en npm todavía, así que hace falta el repo."; '
-    '  echo "     Ponlo en ~/Proyectos/pcreative-commerce o exporta PCC_REPO=/ruta/al/clon"; '
+    'if [ -n "$PCC_DIR" ]; then '
+    '  PCC_CMD="node $PCC_DIR/packages/theme-contract/bin/pcc-theme.mjs"; '
+    '  echo "  contrato de tema: $PCC_DIR (clon local)"; '
+    'elif npx --yes @pcreative/theme-contract@latest --version >/dev/null 2>&1; then '
+    '  PCC_CMD="npx --yes @pcreative/theme-contract@latest"; '
+    '  echo "  contrato de tema: @pcreative/theme-contract (npm)"; '
+    'else '
+    '  echo "  ⚠  No hay contrato de tema: ni clon local ni npm."; '
+    '  echo "     Con red: npx @pcreative/theme-contract init …"; '
+    '  echo "     Sin red: clona el repo y exporta PCC_REPO=/ruta/al/clon"; '
     'fi'
 )
 
@@ -70,7 +81,9 @@ _PCC_TIENDA = [
     "echo '-> pcreative Commerce: motor propio + panel + escaparate'",
     _PCC_LOCALIZAR_REPO,
     'if [ -z "$PCC_DIR" ]; then '
-    '  echo "  ⚠  Sin el repositorio no se puede montar la tienda. El resto del proyecto sigue."; '
+    '  echo "  ⚠  No hay clon del repositorio, así que no copio el compose."; '
+    '  echo "     La vía oficial es la descarga: pcreativecommerce.dev → descomprimir →"; '
+    '  echo "     docker compose up -d. El resto del proyecto sigue."; '
     'else '
     # Se COPIAN los dos ficheros y no se enlaza el repo: el proyecto tiene que
     # poder tener sus propios puertos, su marca y sus secretos sin tocar el
@@ -90,12 +103,11 @@ _PCC_TIENDA = [
 
 
 def _pcc_init(stack: str) -> str:
-    """El paso que genera el esqueleto. Sin repo, se dice y se sigue."""
+    """El paso que genera el esqueleto. Sin contrato, se dice y se sigue."""
     return (
-        'if [ -n "$PCC_DIR" ]; then '
-        f'node "$PCC_DIR/packages/theme-contract/bin/pcc-theme.mjs" init . '
-        f'--id "$PCC_ID" --name "__PROJECT__" --stack {stack}; '
-        'else echo "  ⚠  Sin el repo no se puede generar el esqueleto del tema."; fi'
+        'if [ -n "$PCC_CMD" ]; then '
+        f'$PCC_CMD init . --id "$PCC_ID" --name "__PROJECT__" --stack {stack}; '
+        'else echo "  ⚠  Sin contrato de tema no se puede generar el esqueleto."; fi'
     )
 
 
@@ -109,8 +121,7 @@ _PCC_INSTALAR = (
 # La prueba de aceptación del tema, desde el primer minuto: si el esqueleto ya
 # saliera con avisos, nadie volvería a leer un aviso.
 _PCC_VALIDAR = (
-    'if [ -n "$PCC_DIR" ] && [ -f theme.json ]; then '
-    'node "$PCC_DIR/packages/theme-contract/bin/pcc-theme.mjs" validate . || true; fi'
+    'if [ -n "$PCC_CMD" ] && [ -f theme.json ]; then $PCC_CMD validate . || true; fi'
 )
 
 # Solo si de verdad hay tema. Dar instrucciones de arranque encima de una
@@ -123,8 +134,8 @@ _PCC_SIGUIENTE = (
     '  echo "             npm run dev"; '
     '  echo "  Comprobar: npx pcc-theme validate .    → sin errores Y sin avisos"; '
     'else '
-    '  echo "  ⚠  No hay tema: falta el clon de pcreative Commerce (ver arriba)."; '
-    '  echo "     Clónalo y vuelve a lanzar el proyecto, o dile al agente dónde está."; '
+    '  echo "  ⚠  No hay tema: no hubo contrato con el que generarlo (ver arriba)."; '
+    '  echo "     Con red vuelve a lanzarlo; sin red, clona el repo y exporta PCC_REPO."; '
     'fi'
 )
 
@@ -3068,13 +3079,36 @@ STACKS = {
 
             "## 🎨 EL TEMA\n"
             "El escaparate es un **tema** que cumple el contrato (`packages/theme-contract`). Se cambia "
-            "sin tocar el motor. Hay temas hechos: base, dulce-obrador, growshop-premium, mascotas. "
+            "sin tocar el motor. Vienen tres en la descarga: **Atelier** (moda, es el de fábrica), "
+            "**mascotas** y **cinematográfico**. Los temas de clientes no se distribuyen. "
             "Para uno nuevo, el stack «Tema de pcreative Commerce».\n\n"
 
             "## 📦 TRAERSE UNA TIENDA QUE YA EXISTE\n"
             "Panel → Migración. Se conecta por API a Shopify y a WooCommerce y trae catálogo, clientes, "
             "historial de pedidos, cupones, reseñas, blog, páginas, envíos e impuestos — más el mapa de "
             "redirecciones 301, que es la mitad del trabajo de una mudanza.\n\n"
+
+            "## 🧾 IMPUESTOS Y FACTURAS — sirven en cualquier país\n"
+            "Panel → Impuestos: tasas por país, provincia, ciudad o código postal, tasas compuestas, "
+            "precios con o sin impuesto dentro, impuesto al envío, y CSV de entrada y salida en el "
+            "formato que ya usa la gente. Para la UE: comprobación del NIF-IVA contra VIES, exención "
+            "intracomunitaria (artículos 138 y 196) e informe OSS trimestral.\n"
+            "Las facturas llevan serie propia y registro encadenado, salen en el idioma del cliente "
+            "—bilingües si difiere del de la tienda—, y hay rectificativas y facturas a mano. Una "
+            "extensión puede sellarlas (`factura.emitida`) o recalcular impuestos "
+            "(`impuestos.calculados`).\n\n"
+
+            "## 🚚 ENVÍOS\n"
+            "Panel → Envíos: zonas por país, provincia, ciudad o código postal; tarifas con precio, "
+            "extra por unidad y plazo; condiciones por importe, peso o número de artículos (de ahí "
+            "sale el «gratis a partir de X»); clases de envío para cobrar distinto por producto; "
+            "recogida en tienda y transportista en vivo con precio de respaldo.\n"
+            "🔴 Una tienda recién instalada NO trae ninguna tarifa: sin crear al menos una, la caja "
+            "dice que no hay forma de entrega y nadie puede comprar. Es el primer paso tras instalar.\n\n"
+
+            "## 🌍 IDIOMAS\n"
+            "Tienda y panel en español e inglés. El idioma del catálogo se elige en Panel → Idiomas, "
+            "y el primero que se añade es aquel en el que está escrito.\n\n"
 
             "## 🤖 IA\n"
             "Búsqueda semántica con pgvector en el MISMO Postgres, descripciones e imágenes generadas, "

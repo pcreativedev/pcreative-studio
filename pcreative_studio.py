@@ -1434,8 +1434,10 @@ npx pcc-theme info .           # resumen del tema
 npx pcc-theme css .            # las variables CSS ya resueltas
 ```
 
-`pcc-theme` vive en el clon de pcreative Commerce (los paquetes del contrato aún
-no están en npm). Si `npx pcc-theme` no lo encuentra, llámalo por su ruta:
+`pcc-theme` lo trae el propio tema como dependencia, así que dentro de la
+carpeta basta con `npx pcc-theme`. El paquete está en npm
+(`@pcreative/theme-contract`), y si trabajas sobre un clon del repositorio,
+llámalo por su ruta para usar tu versión:
 `node <clon>/packages/theme-contract/bin/pcc-theme.mjs validate .`
 
 ### Antes de tocar nada
