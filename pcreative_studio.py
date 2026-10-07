@@ -328,9 +328,17 @@ def skills_bootstrap_cmd(root: Path) -> str | None:
             )
         else:
             _taste_cmd = f'echo "=== taste-skill: saltado — {taste_motivo} ==="; '
+        import scroll_world
+        sw_ok, sw_motivo = scroll_world.detectar_en_disco(root)
+        if sw_ok:
+            _sw_cmd = ('echo "=== scroll-world ==="; mkdir -p .pcreative-studio; '
+                       f'cp "{scroll_world.SCRIPT}" {scroll_world.DESTINO_SCRIPT} 2>&1; '
+                       f'{scroll_world.orden_instalar("claude-code")} 2>&1; ')
+        else:
+            _sw_cmd = f'echo "=== scroll-world: saltado — {sw_motivo} ==="; '
         return ('echo "=== autoskills ==="; npx --yes autoskills -a claude 2>&1; '
                 'echo "=== uipro-cli ==="; npx --yes uipro-cli init --ai claude 2>&1; '
-                + _taste_cmd +
+                + _taste_cmd + _sw_cmd +
                 'echo "=== DONE ==="')
     except Exception as e:
         print(f"[wiring] skills_bootstrap_cmd falló: {e}", file=sys.stderr)
@@ -4063,6 +4071,11 @@ def write_setup_script(
             if _bloque:
                 ctx_md += "\n\n" + _bloque + "\n"
 
+    import scroll_world
+    _sw_ok, _sw_motivo = scroll_world.aplica(template_type=template_type, stack_category=stack.get("category"))
+    if _sw_ok:
+        ctx_md += "\n\n" + scroll_world.bloque_contexto() + "\n"
+
     if run_autoskills or run_uipro:
         _sk = []
         if run_autoskills:
@@ -4414,6 +4427,12 @@ def write_setup_script(
                 f'Si te has quedado corto, instálalo a mano: '
                 f'npx --yes skills add {taste_skills.REPO} --all"'
             )
+
+    if _sw_ok:
+        import taste_skills as _ts_sw
+        parts.extend(scroll_world.bloque_shell(_ts_sw.AGENTES.get(agent_key)))
+    else:
+        parts.append(f'echo "→ Saltando scroll-world: {_sw_motivo}."')
 
     # ── Skills cross-cutting → raíz (solo necesario en mono-repos) ──
     # autoskills YA crea symlinks en `.claude/skills/` del cwd donde se

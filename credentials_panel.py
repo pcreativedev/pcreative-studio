@@ -64,6 +64,7 @@ class CredentialsWidget(QWidget):
         root.addWidget(self._build_firecrawl_row())
         # Imágenes: API key de Runware (generación de imágenes de los templates).
         root.addWidget(self._build_runware_row())
+        root.addWidget(self._build_fal_row())
 
         btns = QHBoxLayout()
         btns.addStretch()
@@ -202,6 +203,22 @@ class CredentialsWidget(QWidget):
                 + "</small>")
             self._runware_set.setText("✏️ Cambiar key" if has_rw else "🔑 Añadir key")
             self._runware_clear.setVisible(has_rw)
+
+        if hasattr(self, "_fal_status"):
+            try:
+                has_fal = bool(aip.load_keys().get("fal"))
+            except Exception:
+                has_fal = False
+            self._fal_status.setText(
+                ("🟢" if has_fal else "⚪")
+                + " <b>fal.ai</b> <small>(imágenes y vídeo — API key)</small><br>"
+                + "<small style='color:#9aa'>"
+                + ("key guardada — los agentes pueden generar escenas y vuelos de cámara (scroll-world)"
+                   if has_fal else
+                   "sin key — añádela para las landings con vídeo por scroll (fal.ai → Dashboard → Keys)")
+                + "</small>")
+            self._fal_set.setText("✏️ Cambiar key" if has_fal else "🔑 Añadir key")
+            self._fal_clear.setVisible(has_fal)
 
     # ── Acciones ────────────────────────────────────────────────────────
     def _install_cli(self, key: str):
@@ -493,6 +510,55 @@ class CredentialsWidget(QWidget):
                     "imágenes. Elige el modelo en la pestaña 🎨 Imágenes de Hermes.")
             except Exception as e:
                 QMessageBox.warning(self, "Runware", f"Error guardando: {e}")
+
+    def _build_fal_row(self) -> QFrame:
+        frame = QFrame()
+        frame.setStyleSheet("QFrame { border-top: 1px solid #2a2a33; }")
+        lay = QHBoxLayout(frame)
+        lay.setContentsMargins(4, 8, 4, 4)
+        self._fal_status = QLabel("…")
+        self._fal_status.setTextFormat(Qt.TextFormat.RichText)
+        self._fal_status.setWordWrap(True)
+        lay.addWidget(self._fal_status, 1)
+        self._fal_set = QPushButton("🔑 Añadir key")
+        self._fal_set.clicked.connect(self._set_fal_key)
+        self._fal_clear = QPushButton("🚪 Quitar")
+        self._fal_clear.clicked.connect(self._remove_fal_key)
+        lay.addWidget(self._fal_set)
+        lay.addWidget(self._fal_clear)
+        return frame
+
+    def _set_fal_key(self):
+        import os
+        text, ok = QInputDialog.getText(
+            self, "API key de fal.ai",
+            "Pega tu API key de fal.ai\n(fal.ai → Dashboard → Keys):",
+            echo=QLineEdit.EchoMode.Password,
+        )
+        if ok and text.strip():
+            try:
+                aip.save_key("fal", text.strip())
+                os.environ["FAL_KEY"] = text.strip()
+                self.refresh()
+                self.changed.emit()
+                QMessageBox.information(
+                    self, "fal.ai",
+                    "Key guardada (chmod 0600). Los agentes que abras a partir de ahora "
+                    "la reciben como FAL_KEY.")
+            except Exception as e:
+                QMessageBox.warning(self, "fal.ai", f"Error guardando: {e}")
+
+    def _remove_fal_key(self):
+        import os
+        r = QMessageBox.question(self, "Quitar key", "¿Quitar la API key de fal.ai?")
+        if r == QMessageBox.StandardButton.Yes:
+            try:
+                aip.delete_key("fal")
+                os.environ.pop("FAL_KEY", None)
+                self.refresh()
+                self.changed.emit()
+            except Exception as e:
+                QMessageBox.warning(self, "fal.ai", f"Error: {e}")
 
     def _remove_runware_key(self):
         import os

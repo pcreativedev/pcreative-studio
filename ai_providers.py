@@ -214,6 +214,7 @@ def _env_for_key_id(key_id: str) -> str:
         "twentyfirst": "TWENTYFIRST_API_KEY",  # 21st.dev Magic MCP (componentes UI)
         "firecrawl": "FIRECRAWL_API_KEY",  # Firecrawl (búsqueda+scrape de locales)
         "envato": "ENVATO_API_TOKEN",  # API de Envato (datos reales de mercado en el analizador)
+        "fal": "FAL_KEY",
     }.get(key_id, "")
 
 
