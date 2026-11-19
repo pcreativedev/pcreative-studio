@@ -3091,6 +3091,7 @@ def render_context(
         "mobile": "app móvil",
         "wordpress": "tema / plugin de WordPress",
         "pcc-theme": "tema de pcreative Commerce",
+        "shopify": "tema o app de Shopify",
         "unknown": "producto digital (formato a determinar según el stack)",
     }
     _MARKETPLACES = {
@@ -3102,6 +3103,7 @@ def render_context(
             "el mercado de pcreative Commerce (sin clave: la compra ya se comprueba al "
             "descargar) y, si se vende fuera, ThemeForest con clave de activación"
         ),
+        "shopify": "Shopify Theme Store o Shopify App Store, ThemeForest y Gumroad",
         "unknown": "ThemeForest o CodeCanyon (Envato) según el formato que elijas",
     }
     product_kind = _PRODUCT_KIND[product_format]

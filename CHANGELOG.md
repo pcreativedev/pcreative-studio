@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pcreative Studio arranca por defecto en la UI clásica nativa (QWidgets). La web Neo-Tokyo se elige en Ajustes → Temas o con `PCREATIVE_STUDIO_WEB=1`.
 
 ### Fixed
+- Crear un proyecto de cualquiera de los 7 stacks de Shopify fallaba con `KeyError: 'shopify'` al generar el contexto del agente.
 - Las variables `PCREATIVE_STUDIO_CLASSIC` y `PCREATIVE_STUDIO_WEB` llevaban un espacio en el nombre desde el cambio de marca y no se podían usar.
 - La guía de usuario seguía diciendo que la interfaz web es la de por defecto; ahora dice que es la clásica y que la web se elige en Ajustes → Temas o con `PCREATIVE_STUDIO_WEB=1`.
 
