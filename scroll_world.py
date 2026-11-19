@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import npx_versiones
+
 REPO = "oso95/scroll-world"
+REF = "71cc36d3bb150248ae36a2c552f9cbf88802a79c"
 SKILL = "scroll-world"
 SCRIPT = Path(__file__).resolve().parent / "fal_media.py"
 DESTINO_SCRIPT = ".pcreative-studio/fal_media.py"
@@ -51,7 +54,7 @@ def detectar_en_disco(root: Path) -> tuple[bool, str]:
 
 
 def orden_instalar(agente_cli: str) -> str:
-    return f"npx --yes skills add {REPO} -s {SKILL} -a {agente_cli} -y"
+    return f"{npx_versiones.SKILLS_ADD} '{REPO}#{REF}' -s {SKILL} -a {agente_cli} -y"
 
 
 def bloque_shell(agente_cli: str | None) -> list[str]:

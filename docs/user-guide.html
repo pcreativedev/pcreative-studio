@@ -269,6 +269,7 @@ img { max-width: 100%; border-radius: 6px; }
 <li><a href="#setting-api-keys">Setting API keys</a></li>
 <li><a href="#skills-auto-install-autoskills">Skills auto-install (autoskills)</a></li>
 <li><a href="#design-intelligence-uipro-uiux-pro-max">Design intelligence (uipro — UI/UX Pro Max)</a></li>
+<li><a href="#modern-web-platform-guidance-modern-web-guidance">Modern web platform guidance (modern-web-guidance)</a></li>
 <li><a href="#visual-stack-framer-motion-component-libraries-ui-motionmd">Visual stack — framer-motion + component libraries (UI-MOTION.md)</a><ul>
 <li><a href="#component-source-hierarchy">Component-source hierarchy</a></li>
 <li><a href="#3d-webgl-and-the-awwwards-recipe">3D / WebGL and the "Awwwards" recipe</a></li>
@@ -482,18 +483,21 @@ the AI agent does. Pcreative Studio prepares the ground so the agent starts
 with maximum context and minimum boilerplate.</p>
 <hr />
 <h2 id="the-web-ui-neo-tokyo-matrix-kawaii">The Web UI (Neo-Tokyo · Matrix · Kawaii)<a class="anchor" href="#the-web-ui-neo-tokyo-matrix-kawaii" title="Link to this section">#</a></h2>
-<p>Since <strong>v1.6.0</strong> Pcreative Studio runs by default in a <strong>web interface</strong> rendered
-inside QtWebEngine and connected to the same Python backend via a <code>QWebChannel</code>
-bridge — so every screen below works exactly like the classic UI (real
-scaffolding, preview, cost, licensing, Operator… nothing is mocked).</p>
+<p>Pcreative Studio opens by default in the <strong>classic native interface</strong>
+(QWidgets). The <strong>web interface</strong>, rendered inside QtWebEngine and connected
+to the same Python backend via a <code>QWebChannel</code> bridge, is chosen in
+<strong>Settings → Themes</strong> or with <code>PCREATIVE_STUDIO_WEB=1</code>; every screen below
+works exactly like the classic UI (real scaffolding, preview, cost,
+licensing, Operator… nothing is mocked).</p>
 <ul>
 <li><strong>Three themes</strong>, switchable in <strong>Settings → Themes</strong>, each with its own boot
   splash: <strong>Neo-Tokyo</strong> (cyberpunk, default), <strong>Matrix</strong> (green terminal),
   <strong>Kawaii</strong> (pastel). Web themes recolor instantly; choosing a <em>classic</em>
   theme restarts the app into the native QWidget UI.</li>
-<li><strong>Switching UI mode</strong>: <code>PCREATIVE STUDIO_CLASSIC=1 pcreative-studio</code> forces the classic
-  native UI; <code>PCREATIVE STUDIO_WEB=1</code> forces the web UI. The choice is saved in
-  <code>~/.config/pcreative-studio/app_prefs.json</code> (<code>ui_mode</code>).</li>
+<li><strong>Switching UI mode</strong>: the classic native UI opens by default.
+  <code>PCREATIVE_STUDIO_WEB=1 pcreative-studio</code> forces the web UI;
+  <code>PCREATIVE_STUDIO_CLASSIC=1</code> forces the classic one. The choice is saved in
+  <code>~/.config/pcreative-studio/preferences.json</code> (<code>ui_mode</code>).</li>
 <li><strong>Opening a project</strong> pops it in its <strong>own window/modal</strong> (like the native
   ProjectWindow) — it doesn't replace the gallery. When you forge a new
   project, the <strong>setup runs in a real terminal</strong> (the <em>Setup</em> tab) and the view
@@ -946,6 +950,24 @@ a coherent design system already in mind.</p>
 <p>UI UX Pro Max is <strong>MIT</strong> licensed and invoked at runtime (never
 bundled), so it imposes no extra licensing constraints on themes
 generated with Pcreative Studio.</p>
+<h3 id="modern-web-platform-guidance-modern-web-guidance">Modern web platform guidance (<code>modern-web-guidance</code>)<a class="anchor" href="#modern-web-platform-guidance-modern-web-guidance" title="Link to this section">#</a></h3>
+<p>Every new project, whatever its stack or provider, also gets
+<strong>Modern Web Guidance</strong> by Google Chrome
+(<a href="https://github.com/GoogleChrome/modern-web-guidance">https://github.com/GoogleChrome/modern-web-guidance</a>, Apache-2.0).
+The setup script installs it with
+<code>npx skills add GoogleChrome/modern-web-guidance -s modern-web-guidance -a &lt;agent&gt;</code>
+(pinned to a commit) and the project's <code>CLAUDE.md</code> / <code>AGENTS.md</code> /
+<code>GEMINI.md</code> tells the agent when to use it: before writing interface
+HTML, CSS or client-side JavaScript it runs
+<code>npx modern-web-guidance search "&lt;task&gt;"</code> and <code>retrieve &lt;id&gt;</code> to get the
+modern platform answer, and <code>legacy-scan &lt;folder&gt;</code> to flag old patterns
+in existing code. Opening a project from the gallery installs it too if
+the project has no skills yet. If the skills CLI does not know the agent,
+the script prints that it was skipped and carries on.</p>
+<p>Agent mapping for the skills CLI (also used by Taste-Skill and
+scroll-world): <code>claude</code>, <code>claude-api</code> → <code>claude-code</code> · <code>codex</code>,
+<code>codex-api</code> → <code>codex</code> · <code>gemini</code> → <code>gemini-cli</code> · <code>opencode</code>,
+<code>openrouter</code> → <code>opencode</code> · <code>hermes</code> → <code>hermes-agent</code>.</p>
 <h3 id="visual-stack-framer-motion-component-libraries-ui-motionmd">Visual stack — framer-motion + component libraries (<code>UI-MOTION.md</code>)<a class="anchor" href="#visual-stack-framer-motion-component-libraries-ui-motionmd" title="Link to this section">#</a></h3>
 <p>For every <strong>React</strong> project (any stack whose <code>package.json</code> has
 <code>react</code> / <code>next</code>), Pcreative Studio wires a third layer on top of
@@ -2295,19 +2317,19 @@ streaming actions (agent output, setup logs) and an upload endpoint.</p>
 <p>Every request is authenticated with a <strong>bearer token</strong>. The gateway
 resolves it in this order:</p>
 <ol>
-<li>The <code>PCREATIVE STUDIO_API_TOKEN</code> environment variable, if set.</li>
+<li>The <code>PCREATIVE_STUDIO_API_TOKEN</code> environment variable, if set.</li>
 <li>Otherwise <code>~/.config/pcreative-studio/api_token.txt</code>.</li>
 <li>If neither exists, the gateway <strong>generates a random token on first
    start</strong>, writes it to <code>~/.config/pcreative-studio/api_token.txt</code> and
    prints it once to the console:</li>
 </ol>
 <p><code>[gateway] token generado → ~/.config/pcreative-studio/api_token.txt
-   [gateway] PCREATIVE STUDIO_API_TOKEN=&lt;the-token&gt;</code></p>
+   [gateway] PCREATIVE_STUDIO_API_TOKEN=&lt;the-token&gt;</code></p>
 <p>Copy that token into the mobile client (it's stored locally on the
 phone). HTTP requests must send <code>Authorization: Bearer &lt;token&gt;</code>;
 requests with a missing or wrong token get <strong>401</strong>. Pick your own
 token instead of the auto-generated one by exporting
-<code>PCREATIVE STUDIO_API_TOKEN=…</code> before launching, or by editing
+<code>PCREATIVE_STUDIO_API_TOKEN=…</code> before launching, or by editing
 <code>api_token.txt</code> (keep it private — anyone with the token can drive
 your engine).</p>
 <h3 id="203-access-from-the-pwa-capacitor-app">20.3 Access from the PWA / Capacitor app<a class="anchor" href="#203-access-from-the-pwa-capacitor-app" title="Link to this section">#</a></h3>

@@ -6,6 +6,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -48,7 +49,30 @@ def data_uri(ruta):
     return f"data:{tipo};base64," + base64.b64encode(Path(ruta).read_bytes()).decode()
 
 
+HOSTS_FAL = ("fal.run", "fal.ai")
+
+
+def es_de_fal(url):
+    partes = urllib.parse.urlsplit(url)
+    host = (partes.hostname or "").lower()
+    if partes.scheme != "https" or not host:
+        return False
+    return any(host == h or host.endswith("." + h) for h in HOSTS_FAL)
+
+
+class _SoloFal(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not es_de_fal(newurl):
+            raise urllib.error.HTTPError(newurl, code, "redirección fuera de fal.ai bloqueada", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_ABRIR = urllib.request.build_opener(_SoloFal)
+
+
 def peticion(url, datos=None, timeout=600):
+    if not es_de_fal(url):
+        sys.exit(f"ERROR: la URL no es de fal.ai ({url[:200]}); no se envía la clave a otro servidor.")
     k = clave()
     if not k:
         sys.exit("Falta la clave de fal.ai: añádela en Pcreative Studio → Credenciales → fal.ai (o exporta FAL_KEY).")
@@ -60,7 +84,7 @@ def peticion(url, datos=None, timeout=600):
         method="POST" if datos is not None else "GET",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _ABRIR.open(req, timeout=timeout) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
         return {"error": e.code, "detalle": (e.read() or b"").decode(errors="replace")[:1500]}

@@ -235,7 +235,7 @@ class ProjectWindow(QWidget):
             return                      # proyecto NUEVO: lo hace el setup script
         try:
             import pcreative_studio as ps
-            cmd = ps.skills_bootstrap_cmd(self.project_path)
+            cmd = ps.skills_bootstrap_cmd(self.project_path, self._provider_key)
             if not cmd:
                 return                  # ya las tiene, o no hay stack todavía
             ps.marcar_skills_lanzadas(self.project_path, "la ventana del proyecto")

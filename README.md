@@ -342,6 +342,13 @@ from midudev's repository.
   57 font pairings) before it writes a single line of CSS. Invoked
   by Pcreative Studio as `npx uipro-cli init --ai <agent>` when the
   *"uipro UI/UX Pro Max"* checkbox is on.
+- [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance)
+  by **Google Chrome** (Apache-2.0) — a skill that every new project gets,
+  whatever its stack or AI agent. Before writing interface HTML, CSS or
+  JavaScript the agent asks its CLI which modern platform feature solves
+  the case (`search` / `retrieve`), and `legacy-scan` flags old patterns
+  in existing code. Installed with `npx skills add … -a <agent>`, pinned
+  to a commit.
 - [xterm.js](https://xtermjs.org/), [node-pty](https://github.com/microsoft/node-pty),
   [ws](https://github.com/websockets/ws) — the embedded terminal stack (all MIT).
 - The Claude Code, Codex, Gemini and OpenCode teams for shipping

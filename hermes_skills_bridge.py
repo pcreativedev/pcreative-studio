@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import npx_versiones
+
 START = "<!-- TF-HERMES-SKILLS:START (gestionado por Pcreative Studio — no editar) -->"
 END = "<!-- TF-HERMES-SKILLS:END -->"
 
@@ -103,7 +105,7 @@ def _block(skills: list[dict]) -> str:
             lines.append(f"- **{s['name']}**{desc}  \n  `{s['path']}`")
     else:
         lines.append("- _(todavía no hay skills instaladas; ejecuta el setup / "
-                     "`npx --yes autoskills -a claude` tras el primer scaffold)_")
+                     f"`{npx_versiones.AUTOSKILLS_CMD} -a claude` tras el primer scaffold)_")
     lines += ["", END]
     return "\n".join(lines)
 

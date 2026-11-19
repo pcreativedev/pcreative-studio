@@ -246,6 +246,7 @@ from stacks import AGENTS, STACKS, TEMPLATE_TYPES, TEMPLATE_NICHES, niches_for, 
 from stack_picker import StackPickerDialog
 import ai_providers as aip
 import platform_compat as pc
+import npx_versiones
 from provider_picker import ProviderPicker
 
 # Mantenemos referencias vivas a las ProjectWindow abiertas para que Qt no las
@@ -294,13 +295,42 @@ def _has_real_skills(root: Path) -> bool:
     return False
 
 
-def skills_bootstrap_cmd(root: Path) -> str | None:
-    """La orden que instala las skills de este proyecto, o None si no toca.
+UIPRO_AGENT_MAP = {
+    "claude": "claude", "claude-api": "claude",
+    "codex": "codex", "codex-api": "codex",
+    "gemini": "gemini",
+    "opencode": "opencode", "openrouter": "opencode",
+}
 
-    Separada de `_maybe_bootstrap_skills` para que la VENTANA pueda enseñarla en
-    una pestaña en vez de lanzarla a ciegas. No escribe el marcador ni ejecuta
-    nada: solo decide y devuelve.
-    """
+MARCA_AGENTE = ".pcreative-studio/agente"
+
+_SEÑALES_AGENTE = (
+    ("opencode.json", "opencode"), ("opencode.jsonc", "opencode"), (".opencode", "opencode"),
+    (".gemini", "gemini"), (".codex", "codex"),
+)
+
+_CONTEXTO_A_AGENTE = (("CLAUDE.md", "claude"), ("GEMINI.md", "gemini"), ("AGENTS.md", "codex"))
+
+
+def agente_del_proyecto(root: Path, agent_key: str | None = None) -> str:
+    if agent_key:
+        return agent_key
+    try:
+        marcado = (root / MARCA_AGENTE).read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
+        marcado = ""
+    if marcado in AGENTS or marcado == "hermes":
+        return marcado
+    for nombre, clave in _SEÑALES_AGENTE + _CONTEXTO_A_AGENTE:
+        try:
+            if (root / nombre).exists():
+                return clave
+        except OSError:
+            continue
+    return "claude"
+
+
+def skills_bootstrap_cmd(root: Path, agent_key: str | None = None) -> str | None:
     try:
         if _has_real_skills(root):
             return None
@@ -319,27 +349,42 @@ def skills_bootstrap_cmd(root: Path) -> str | None:
         if not has_stack or not shutil.which("npx"):
             return None
         import taste_skills
+        import scroll_world
+        import modern_web_guidance
+        clave = agente_del_proyecto(root, agent_key)
+        agente_skills = taste_skills.AGENTES.get(clave)
+        autoskills_flag = (AGENTS.get(clave) or {}).get("autoskills_flag")
+        uipro_flag = UIPRO_AGENT_MAP.get(clave)
+        trozos: list[str] = []
+        if autoskills_flag:
+            trozos.append(f'echo "=== autoskills ==="; {npx_versiones.AUTOSKILLS_CMD} -a {autoskills_flag} 2>&1; ')
+        else:
+            trozos.append(f'echo "=== autoskills: saltado — no conoce el agente {clave} ==="; ')
+        if uipro_flag:
+            trozos.append(f'echo "=== uipro-cli ==="; {npx_versiones.UIPRO_INIT} --ai {uipro_flag} 2>&1; ')
+        else:
+            trozos.append(f'echo "=== uipro-cli: saltado — no conoce el agente {clave} ==="; ')
+        if not agente_skills:
+            trozos.append('echo "=== taste-skill, scroll-world y modern-web-guidance: saltados — '
+                          f'el CLI de skills no conoce el agente {clave} ==="; ')
+            return "".join(trozos) + 'echo "=== DONE ==="'
         taste_ok, taste_motivo = taste_skills.detectar_en_disco(root)
         if taste_ok:
             _args = " ".join(f"-s {s}" for s in taste_skills.TODAS)
-            _taste_cmd = (
-                'echo "=== taste-skill ==="; '
-                f'npx --yes skills add {taste_skills.REPO} {_args} -a claude-code -y 2>&1; '
-            )
+            trozos.append('echo "=== taste-skill ==="; '
+                          f'{npx_versiones.SKILLS_ADD} {taste_skills.FUENTE} {_args} -a {agente_skills} -y 2>&1; ')
         else:
-            _taste_cmd = f'echo "=== taste-skill: saltado — {taste_motivo} ==="; '
-        import scroll_world
+            trozos.append(f'echo "=== taste-skill: saltado — {taste_motivo} ==="; ')
         sw_ok, sw_motivo = scroll_world.detectar_en_disco(root)
         if sw_ok:
-            _sw_cmd = ('echo "=== scroll-world ==="; mkdir -p .pcreative-studio; '
-                       f'cp "{scroll_world.SCRIPT}" {scroll_world.DESTINO_SCRIPT} 2>&1; '
-                       f'{scroll_world.orden_instalar("claude-code")} 2>&1; ')
+            trozos.append('echo "=== scroll-world ==="; mkdir -p .pcreative-studio; '
+                          f'cp "{scroll_world.SCRIPT}" {scroll_world.DESTINO_SCRIPT} 2>&1; '
+                          f'{scroll_world.orden_instalar(agente_skills)} 2>&1; ')
         else:
-            _sw_cmd = f'echo "=== scroll-world: saltado — {sw_motivo} ==="; '
-        return ('echo "=== autoskills ==="; npx --yes autoskills -a claude 2>&1; '
-                'echo "=== uipro-cli ==="; npx --yes uipro-cli init --ai claude 2>&1; '
-                + _taste_cmd + _sw_cmd +
-                'echo "=== DONE ==="')
+            trozos.append(f'echo "=== scroll-world: saltado — {sw_motivo} ==="; ')
+        trozos.append('echo "=== modern-web-guidance ==="; '
+                      f'{modern_web_guidance.orden_instalar(agente_skills)} 2>&1; ')
+        return "".join(trozos) + 'echo "=== DONE ==="'
     except Exception as e:
         print(f"[wiring] skills_bootstrap_cmd falló: {e}", file=sys.stderr)
         return None
@@ -530,6 +575,7 @@ _SECRET_PATTERNS = [
     re.compile(r"gho_[A-Za-z0-9]{36}"),            # GitHub OAuth
     re.compile(r"ghp_[A-Za-z0-9]{36}"),            # GitHub PAT
     re.compile(r"glpat-[A-Za-z0-9_\-]{20,}"),      # GitLab PAT
+    re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{32}", re.IGNORECASE),
 ]
 
 
@@ -3449,7 +3495,7 @@ elegido** (típicamente `create-next-app`, `composer create-project laravel/lara
 en la raíz, ejecuta:
 
 ```bash
-npx --yes autoskills -a claude
+{npx_versiones.AUTOSKILLS_CMD} -a claude
 ```
 
 Esto auto-instala las skills relevantes según las dependencias detectadas.
@@ -4108,6 +4154,12 @@ def write_setup_script(
     if _sw_ok:
         ctx_md += "\n\n" + scroll_world.bloque_contexto() + "\n"
 
+    import modern_web_guidance
+    import taste_skills
+    _agente_skills = taste_skills.AGENTES.get(agent_key)
+    if _agente_skills:
+        ctx_md += "\n\n" + modern_web_guidance.bloque_contexto() + "\n"
+
     if run_autoskills or run_uipro:
         _sk = []
         if run_autoskills:
@@ -4126,7 +4178,7 @@ def write_setup_script(
             "que encuentres, léelo y aplícalo durante el build — son la guía de cómo "
             "construir en este stack y cómo aplicar el design system. Si la carpeta "
             "está vacía (p. ej. stack=none aún sin scaffold), ejecuta "
-            "`npx --yes autoskills -a <tu-agente>` tras el primer scaffold y entonces "
+            f"`{npx_versiones.AUTOSKILLS_CMD} -a <tu-agente>` tras el primer scaffold y entonces "
             "úsalas. No las ignores.\n"
         )
 
@@ -4344,6 +4396,7 @@ def write_setup_script(
     parts.append('echo ""')
     parts.append(f'echo "→ Generando {agent["context_file"]}…"')
     parts.append(f"cat > {agent['context_file']} <<'PCREATIVE_STUDIO_EOF'\n{ctx_md}\nPCREATIVE_STUDIO_EOF")
+    parts.append(f"mkdir -p .pcreative-studio && printf '%s\\n' {shell_quote(agent_key)} > {MARCA_AGENTE}")
 
     if mode == "recreate":
         parts.append('grep -q "^reference/" .gitignore 2>/dev/null || echo "reference/" >> .gitignore')
@@ -4368,7 +4421,7 @@ def write_setup_script(
             repo, _, nombre = skill.partition(":")
             _sel = f" -s {shell_quote(nombre)}" if nombre else ""
             parts.append(
-                f"npx --yes skills add {shell_quote(repo)}{_sel} -a {_agente_cli} -y "
+                f"{npx_versiones.SKILLS_ADD} {shell_quote(repo)}{_sel} -a {_agente_cli} -y "
                 f'|| echo "(skill {skill} no se pudo añadir, continuamos)"'
             )
     elif stack["skills"]:
@@ -4394,7 +4447,7 @@ def write_setup_script(
         parts.append('echo ""')
         parts.append(
             'echo "→ Saltando autoskills: stack=none. Tras el primer '
-            "scaffold real, el agente puede ejecutar 'npx --yes autoskills "
+            f"scaffold real, el agente puede ejecutar '{npx_versiones.AUTOSKILLS_CMD} "
             f"-a {skills_flag}' manualmente (ver CLAUDE.md).\""
         )
     elif run_autoskills and skills_flag:
@@ -4413,12 +4466,12 @@ def write_setup_script(
             '2>/dev/null | head -1 | grep -q .; then'
         )
         parts.append('  echo "→ Ejecutando autoskills…"')
-        parts.append(f'  npx --yes autoskills -a {skills_flag} || echo "(autoskills falló — sigue sin él)"')
+        parts.append(f'  {npx_versiones.AUTOSKILLS_CMD} -a {skills_flag} || echo "(autoskills falló — sigue sin él)"')
         parts.append('else')
         parts.append(
             '  echo "→ Saltando autoskills (sin stack detectable hasta 3 '
             'niveles). Lánzalo a mano cuando el scaffold esté completo: '
-            f'npx --yes autoskills -a {skills_flag}"'
+            f'{npx_versiones.AUTOSKILLS_CMD} -a {skills_flag}"'
         )
         parts.append('fi')
 
@@ -4426,20 +4479,13 @@ def write_setup_script(
     # Skill de diseño (161 reasoning rules, 67 estilos, 161 paletas).
     # Solo se ejecuta si el provider mapea a uno soportado por uipro-cli.
     if run_uipro:
-        # Pcreative Studio agent key → uipro --ai value
-        UIPRO_AGENT_MAP = {
-            "claude": "claude", "claude-api": "claude",
-            "codex": "codex", "codex-api": "codex",
-            "gemini": "gemini",
-            "opencode": "opencode", "openrouter": "opencode",
-        }
         uipro_flag = UIPRO_AGENT_MAP.get(agent_key)
         if uipro_flag:
             parts.append("")
             parts.append('echo "──── UI/UX Pro Max ────"')
             parts.append('echo "→ Ejecutando uipro-cli init (design system + 67 styles)…"')
             parts.append(
-                f'npx --yes uipro-cli init --ai {uipro_flag} '
+                f'{npx_versiones.UIPRO_INIT} --ai {uipro_flag} '
                 f'|| echo "(uipro-cli falló — sigue sin él)"'
             )
         else:
@@ -4457,7 +4503,7 @@ def write_setup_script(
             parts.append(
                 f'echo "→ Saltando Taste-Skill: {_taste_motivo}. '
                 f'Si te has quedado corto, instálalo a mano: '
-                f'npx --yes skills add {taste_skills.REPO} --all"'
+                f'{npx_versiones.SKILLS_ADD} {taste_skills.FUENTE} ' + ' '.join(f'-s {n}' for n in taste_skills.TODAS) + '"'
             )
 
     if _sw_ok:
@@ -4465,6 +4511,8 @@ def write_setup_script(
         parts.extend(scroll_world.bloque_shell(_ts_sw.AGENTES.get(agent_key)))
     else:
         parts.append(f'echo "→ Saltando scroll-world: {_sw_motivo}."')
+
+    parts.extend(modern_web_guidance.bloque_shell(_agente_skills))
 
     # ── Skills cross-cutting → raíz (solo necesario en mono-repos) ──
     # autoskills YA crea symlinks en `.claude/skills/` del cwd donde se

@@ -517,6 +517,27 @@ UI UX Pro Max is **MIT** licensed and invoked at runtime (never
 bundled), so it imposes no extra licensing constraints on themes
 generated with Pcreative Studio.
 
+### Modern web platform guidance (`modern-web-guidance`)
+
+Every new project, whatever its stack or provider, also gets
+**Modern Web Guidance** by Google Chrome
+(<https://github.com/GoogleChrome/modern-web-guidance>, Apache-2.0).
+The setup script installs it with
+`npx skills add GoogleChrome/modern-web-guidance -s modern-web-guidance -a <agent>`
+(pinned to a commit) and the project's `CLAUDE.md` / `AGENTS.md` /
+`GEMINI.md` tells the agent when to use it: before writing interface
+HTML, CSS or client-side JavaScript it runs
+`npx modern-web-guidance search "<task>"` and `retrieve <id>` to get the
+modern platform answer, and `legacy-scan <folder>` to flag old patterns
+in existing code. Opening a project from the gallery installs it too if
+the project has no skills yet. If the skills CLI does not know the agent,
+the script prints that it was skipped and carries on.
+
+Agent mapping for the skills CLI (also used by Taste-Skill and
+scroll-world): `claude`, `claude-api` → `claude-code` · `codex`,
+`codex-api` → `codex` · `gemini` → `gemini-cli` · `opencode`,
+`openrouter` → `opencode` · `hermes` → `hermes-agent`.
+
 ### Visual stack — framer-motion + component libraries (`UI-MOTION.md`)
 
 For every **React** project (any stack whose `package.json` has

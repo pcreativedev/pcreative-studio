@@ -11,18 +11,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pcreative Studio arranca por defecto en la UI clásica nativa (QWidgets). La web Neo-Tokyo se elige en Ajustes → Temas o con `PCREATIVE_STUDIO_WEB=1`.
 
 ### Fixed
+- Taste-Skill pide solo `design-taste-frontend`, la única skill que queda en su repo; las otras 12 que se pedían ya no existen y se ignoraban sin aviso.
 - Crear un proyecto de cualquiera de los 7 stacks de Shopify fallaba con `KeyError: 'shopify'` al generar el contexto del agente.
 - Las variables `PCREATIVE_STUDIO_CLASSIC` y `PCREATIVE_STUDIO_WEB` llevaban un espacio en el nombre desde el cambio de marca y no se podían usar.
 - Las demás variables con el mismo espacio del cambio de marca pasan a guion bajo: `PCREATIVE_STUDIO_NO_SPLASH`, `PCREATIVE_STUDIO_API_TOKEN`, `PCREATIVE_STUDIO_TERMINAL_DIR` y `PCREATIVE_STUDIO_SOFTWARE_GL`, además de los delimitadores de los heredoc de los scripts de setup. La guía y la PWA móvil ya las nombran bien.
+- Al abrir un proyecto desde la galería, autoskills, UI UX Pro Max, Taste-Skill, scroll-world y Modern Web Guidance se instalan para el agente del proyecto y no siempre para Claude Code. El setup deja el agente en `.pcreative-studio/agente`; en proyectos sin esa marca se deduce de `opencode.json`, `.opencode/`, `.gemini/` o `.codex/` y, si no hay señal, del fichero de contexto (`CLAUDE.md`, `GEMINI.md` o `AGENTS.md`).
 - La guía de usuario seguía diciendo que la interfaz web es la de por defecto; ahora dice que es la clásica y que la web se elige en Ajustes → Temas o con `PCREATIVE_STUDIO_WEB=1`.
 - El contrato de tema busca el clon local de pcreative Commerce también dentro de la carpeta `pcreative-commerce/`, sin dejar de mirar las carpetas de antes.
 
 ### Added
+- **Modern Web Guidance** (Google Chrome, Apache-2.0) en todos los proyectos nuevos, con cualquier stack y cualquier proveedor. El `CLAUDE.md`/`AGENTS.md`/`GEMINI.md` le dice al agente que, antes de escribir HTML, CSS o JavaScript de interfaz, busque con su CLI la forma moderna de hacerlo, y que use `legacy-scan` para revisar código viejo. También se instala al abrir desde la galería un proyecto sin skills.
 - La regla de estilo «sin comentarios ni emojis» entra en el fichero de contexto del proyecto solo si el usuario tiene `ESTILO-CODIGO.md` en su contexto (privado o `context/`).
 
 ### Security
+- `fal_media.py` tampoco sigue redirecciones que salgan de fal.ai, para que la clave no viaje a otro servidor.
+- Modern Web Guidance, scroll-world y Taste-Skill se instalan fijados a un commit de su repo, no a la rama principal, y los CLI `skills`, `autoskills` y `uipro-cli` van con versión fija (`skills@1.9.0`, `autoskills@0.4.1`, `uipro-cli@2.2.3`) en el setup y al abrir desde la galería.
+- `fal_media.py` solo manda la clave de fal.ai a hosts `fal.run` o `fal.ai` por HTTPS; con cualquier otra URL se para con un error.
 - El contrato de tema por npm se fija a `@pcreative/theme-contract@2.0.2` en vez de `@latest`.
 - El `.gitignore` ignora cualquier `*_private.py`, además de los módulos privados que ya tenía con nombre.
+- El filtro que tapa claves en los mensajes de error reconoce también las claves de fal.ai.
 
 ## [2.3.0] - 2026-09-10
 

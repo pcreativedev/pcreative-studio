@@ -20,24 +20,16 @@ gasta contexto del agente en algo que no le sirve.
 Por eso `aplica()` decide, y por eso devuelve también el MOTIVO: cuando el
 programa se salta una capa que el usuario ha pedido, tiene que poder leer por
 qué en vez de pensar que algo ha fallado.
-
-── LAS ESTÉTICAS SE PISAN ENTRE SÍ ────────────────────────────────────────────
-
-`minimalist-ui` («monocromo, sin adornos»), `industrial-brutalist-ui` («crudo,
-contraste extremo») y `high-end-visual-design` («caro, sombras, profundidad»)
-son tres respuestas INCOMPATIBLES a la misma pregunta. Instaladas a la vez, el
-agente recibe tres órdenes que se contradicen y elige por su cuenta — que es
-exactamente el problema que este pack venía a resolver.
-
-Instalarlas todas es una decisión deliberada del usuario (quiere el pack
-completo, para poder pedir cualquiera). Lo que hace este módulo es dejarlo
-ESCRITO en el contexto del proyecto: una manda, y es la que el usuario nombre.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
+import npx_versiones
+
 REPO = "https://github.com/Leonxlnx/taste-skill"
+REF = "f6b76575f949707b4e3c37cd86cb44b0b98643e8"
+FUENTE = f"'{REPO}#{REF}'"
 
 # ── el catálogo ──────────────────────────────────────────────────────────────
 # (nombre de instalación, etiqueta, grupo, necesita servicio de imágenes)
@@ -46,23 +38,7 @@ REPO = "https://github.com/Leonxlnx/taste-skill"
 # con `npx --yes skills add <repo> -l`. NO coinciden con los de las carpetas
 # (la carpeta es `taste-skill`, el nombre de instalación `design-taste-frontend`).
 SKILLS: list[tuple[str, str, str, bool]] = [
-    # Criterio general — la que manda si no se pide otra cosa.
     ("design-taste-frontend", "Criterio de diseño (anti-slop)", "criterio", False),
-    ("design-taste-frontend-v1", "Criterio de diseño v1 (compatibilidad)", "criterio", False),
-    ("gpt-taste", "Awwwards + GSAP", "criterio", False),
-    ("high-end-visual-design", "Acabado de agencia", "estetica", False),
-    ("stitch-design-taste", "Sistema de diseño (DESIGN.md)", "criterio", False),
-    # Estéticas — excluyentes entre sí, se piden por su nombre.
-    ("minimalist-ui", "Minimalista (Notion / Linear)", "estetica", False),
-    ("industrial-brutalist-ui", "Brutalista industrial", "estetica", False),
-    # Herramientas de trabajo.
-    ("redesign-existing-projects", "Rediseñar lo que ya existe", "herramienta", False),
-    ("image-to-code", "De una referencia visual a código", "herramienta", False),
-    ("full-output-enforcement", "Prohibido el código a medias", "herramienta", False),
-    # Generan IMÁGENES, no código. Necesitan un servicio de generación aparte.
-    ("imagegen-frontend-web", "Bocetos de web", "imagen", True),
-    ("imagegen-frontend-mobile", "Bocetos de móvil", "imagen", True),
-    ("brandkit", "Kit de marca", "imagen", True),
 ]
 
 TODAS = [s[0] for s in SKILLS]
@@ -184,8 +160,8 @@ def bloque_shell(agent_key: str, skills: list[str] | None = None) -> list[str]:
     return [
         "",
         'echo "──── Taste-Skill (criterio de diseño) ────"',
-        f'echo "→ Instalando {len(elegidas)} skills para {agente}…"',
-        f'npx --yes skills add {REPO} {args} -a {agente} -y '
+        f'echo "→ Instalando {len(elegidas)} skill{"" if len(elegidas) == 1 else "s"} para {agente}…"',
+        f'{npx_versiones.SKILLS_ADD} {FUENTE} {args} -a {agente} -y '
         f'|| echo "(Taste-Skill falló — el proyecto sigue sin él)"',
     ]
 

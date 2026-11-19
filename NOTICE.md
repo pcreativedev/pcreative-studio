@@ -36,10 +36,16 @@ each project's official channel.
 | Gemini CLI (Google) | Apache 2.0 | <https://github.com/google-gemini/gemini-cli> | AI agent (`gemini`) |
 | OpenCode CLI | MIT | <https://github.com/sst/opencode> | AI agent (`opencode`, npm pkg `opencode-ai`) |
 | UI UX Pro Max | MIT | <https://github.com/nextlevelbuilder/ui-ux-pro-max-skill> | Optional design skill (`uipro-cli init --ai <agent>`) for 161 reasoning rules + 67 UI styles + 161 paletas. Invoked when the "uipro" checkbox is enabled in the project form. |
+| Modern Web Guidance (Google Chrome) | Apache-2.0 | <https://github.com/GoogleChrome/modern-web-guidance> | Agent skill installed in every new project (`npx skills@1.9.0 add GoogleChrome/modern-web-guidance -s modern-web-guidance -a <agent>`), pinned to a commit. The agent uses its CLI (`npx modern-web-guidance search/retrieve/legacy-scan`) to look up modern HTML/CSS/JS guidance. Not bundled. |
+| scroll-world | MIT | <https://github.com/oso95/scroll-world> | Agent skill for scroll-scrubbed landing pages, installed in web projects (`npx skills@1.9.0 add oso95/scroll-world -s scroll-world -a <agent>`), pinned to a commit. Not bundled. |
+| skills CLI (Vercel Labs) | MIT | <https://github.com/vercel-labs/skills> | Installs the agent skills above into each project (`npx skills@1.9.0 add <repo>#<commit> -s <skill> -a <agent>`). Invoked via npx, not bundled. |
+| Taste-Skill | MIT | <https://github.com/Leonxlnx/taste-skill> | Design-judgement skill pack installed in projects with a visible front end (`npx skills@1.9.0 add Leonxlnx/taste-skill -s design-taste-frontend -a <agent>`), pinned to a commit. Not bundled. |
 | **Lucide icons** | ISC | <https://github.com/lucide-icons/lucide> | 38 SVG icons bundled in `assets/icons/lucide/` and used for the main-window tabs and Settings widgets. SVGs use `currentColor` so they re-tint to the active theme's accent. ISC is functionally equivalent to MIT — full attribution preserved in the SVG files. |
 | W3C DTCG spec | (community) | <https://www.designtokens.org/tr/drafts/format/> | Theme JSON format reference for the Figma import path. Pcreative Studio parses tokens following the DTCG v2025.10 spec (`$type` + `$value` with `$`-prefixed metadata). |
 | Tokens Studio for Figma | (referenced, not bundled) | <https://docs.tokens.studio/> | Recommended Figma plugin for exporting design tokens as DTCG JSON to feed Pcreative Studio's Figma import dialog. Not redistributed. |
 | **MCP SDK** (`python-mcp`) | MIT | <https://github.com/modelcontextprotocol/python-sdk> | Anthropic's official MCP Python SDK. Used by `mcp_server.py` to expose Pcreative Studio actions (list_stacks / estimate_cost / run_preflight / build_zip / suggest_stack / …) as tools callable from any MCP client. |
+
+fal.ai (<https://fal.ai>) is a third-party paid service, not software shipped here. The scroll-world helper `fal_media.py` calls its API only with the user's own key (`FAL_KEY` or Pcreative Studio → Credentials → fal.ai), sends that key only to `fal.run` / `fal.ai` hosts, and every generation is billed to the user's fal.ai account.
 
 ## MCP catalog (referenced, not bundled)
 
@@ -180,8 +186,8 @@ agents using Pcreative Studio are instructed (via the CLAUDE.md) to
 ## Referenced by name (NOT redistributed)
 
 When the `autoskills` checkbox is enabled and the AI provider supports
-it (Claude or Codex), Pcreative Studio invokes `npx --yes autoskills -a
-<provider>`, which in turn fetches the following skill packages by
+it (Claude, Codex, Gemini or OpenCode), Pcreative Studio invokes
+`npx --yes autoskills@0.4.1 -a <provider>`, which in turn fetches the following skill packages by
 name. Pcreative Studio does NOT bundle, redistribute, or modify these
 packages.
 
