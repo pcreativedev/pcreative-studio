@@ -79,10 +79,10 @@ def _licensing_github_org() -> str:
 BUILDER_DIR = Path(__file__).resolve().parent
 # El servidor de terminal (xterm.js + node-pty) vive en `terminal/`. node-pty
 # es un módulo NATIVO (binario por OS), así que `terminal/node_modules` debe
-# estar compilado para el OS actual. Override con PCREATIVE STUDIO_TERMINAL_DIR para
+# estar compilado para el OS actual. Override con PCREATIVE_STUDIO_TERMINAL_DIR para
 # apuntar a una copia con los binarios correctos (p.ej. al correr desde un
 # shared folder cuyo node_modules es de otro OS).
-TERMINAL_DIR = Path(os.environ.get("PCREATIVE STUDIO_TERMINAL_DIR") or (BUILDER_DIR / "terminal"))
+TERMINAL_DIR = Path(os.environ.get("PCREATIVE_STUDIO_TERMINAL_DIR") or (BUILDER_DIR / "terminal"))
 
 
 class _TermClipboard(QObject):

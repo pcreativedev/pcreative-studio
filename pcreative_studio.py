@@ -33,10 +33,10 @@ from pathlib import Path
 # QtWebEngine deja la ventana COMPLETAMENTE en negro en entornos sin GPU
 # (VMs, RDP, servidores). La env var QT_OPENGL tiene que estar puesta ANTES
 # del primer import de Qt — por eso esto va aquí arriba y NO en main().
-# Se activa con PCREATIVE STUDIO_SOFTWARE_GL=1 (override) o auto-detectando un
+# Se activa con PCREATIVE_STUDIO_SOFTWARE_GL=1 (override) o auto-detectando un
 # adaptador de vídeo virtual en el registro de Windows.
 def _detect_software_gl() -> bool:
-    val = os.environ.get("PCREATIVE STUDIO_SOFTWARE_GL")
+    val = os.environ.get("PCREATIVE_STUDIO_SOFTWARE_GL")
     if val is not None:
         return val.strip() == "1"
     if sys.platform.startswith("win"):
@@ -4313,7 +4313,7 @@ def write_setup_script(
 
     parts.append('echo ""')
     parts.append(f'echo "→ Generando {agent["context_file"]}…"')
-    parts.append(f"cat > {agent['context_file']} <<'PCREATIVE STUDIO_EOF'\n{ctx_md}\nPCREATIVE STUDIO_EOF")
+    parts.append(f"cat > {agent['context_file']} <<'PCREATIVE_STUDIO_EOF'\n{ctx_md}\nPCREATIVE_STUDIO_EOF")
 
     if mode == "recreate":
         parts.append('grep -q "^reference/" .gitignore 2>/dev/null || echo "reference/" >> .gitignore')
@@ -4629,9 +4629,9 @@ def write_setup_script(
     # y pasarlo al agente como argumento posicional. Así evitamos problemas
     # de escape de comillas y mantenemos el agente interactivo después.
     parts.append(
-        f"cat > .pcreative-studio-init-prompt <<'PCREATIVE STUDIO_PROMPT_EOF'\n"
+        f"cat > .pcreative-studio-init-prompt <<'PCREATIVE_STUDIO_PROMPT_EOF'\n"
         f"{initial_prompt}\n"
-        f"PCREATIVE STUDIO_PROMPT_EOF"
+        f"PCREATIVE_STUDIO_PROMPT_EOF"
     )
     # No queremos versionar ese archivo
     parts.append('grep -q "^\\.pcreative-studio-init-prompt$" .gitignore 2>/dev/null || echo ".pcreative-studio-init-prompt" >> .gitignore')
@@ -8272,9 +8272,9 @@ def main():
     # multimedia ni OpenGL — así que funciona también en entornos sin GPU
     # (USE_SOFTWARE_GL) sin dejar la ventana negra. El usuario puede saltarlo
     # con clic/tecla; una red de seguridad garantiza la entrada a la app.
-    # PCREATIVE STUDIO_NO_SPLASH=1 lo desactiva.
+    # PCREATIVE_STUDIO_NO_SPLASH=1 lo desactiva.
     _splash = None
-    _no_splash = os.environ.get("PCREATIVE STUDIO_NO_SPLASH") == "1"
+    _no_splash = os.environ.get("PCREATIVE_STUDIO_NO_SPLASH") == "1"
     # El splash completo solo el PRIMER arranque (animación de marca). En
     # arranques posteriores se entra directo a la app para abrir más rápido.
     if not _no_splash:

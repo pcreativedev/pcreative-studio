@@ -1623,7 +1623,7 @@ streaming actions (agent output, setup logs) and an upload endpoint.
 Every request is authenticated with a **bearer token**. The gateway
 resolves it in this order:
 
-1. The `PCREATIVE STUDIO_API_TOKEN` environment variable, if set.
+1. The `PCREATIVE_STUDIO_API_TOKEN` environment variable, if set.
 2. Otherwise `~/.config/pcreative-studio/api_token.txt`.
 3. If neither exists, the gateway **generates a random token on first
    start**, writes it to `~/.config/pcreative-studio/api_token.txt` and
@@ -1631,14 +1631,14 @@ resolves it in this order:
 
    ```
    [gateway] token generado → ~/.config/pcreative-studio/api_token.txt
-   [gateway] PCREATIVE STUDIO_API_TOKEN=<the-token>
+   [gateway] PCREATIVE_STUDIO_API_TOKEN=<the-token>
    ```
 
 Copy that token into the mobile client (it's stored locally on the
 phone). HTTP requests must send `Authorization: Bearer <token>`;
 requests with a missing or wrong token get **401**. Pick your own
 token instead of the auto-generated one by exporting
-`PCREATIVE STUDIO_API_TOKEN=…` before launching, or by editing
+`PCREATIVE_STUDIO_API_TOKEN=…` before launching, or by editing
 `api_token.txt` (keep it private — anyone with the token can drive
 your engine).
 

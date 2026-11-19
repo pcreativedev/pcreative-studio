@@ -122,7 +122,7 @@ function ConfigScreen({ onSaved }) {
       <div style={{ ...card, marginTop: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <label style={{ color: 'var(--dim)', fontSize: 13 }}>URL del gateway
           <input value={base} onChange={e => setBase(e.target.value)} placeholder="http://100.x.x.x:8765" style={{ ...fld, marginTop: 6 }} inputMode="url" autoCapitalize="off" autoCorrect="off" /></label>
-        <label style={{ color: 'var(--dim)', fontSize: 13 }}>Token (PCREATIVE STUDIO_API_TOKEN)
+        <label style={{ color: 'var(--dim)', fontSize: 13 }}>Token (PCREATIVE_STUDIO_API_TOKEN)
           <input value={token} onChange={e => setToken(e.target.value)} placeholder="token…" type="password" style={{ ...fld, marginTop: 6 }} autoCapitalize="off" autoCorrect="off" /></label>
         <button style={btn} onClick={save} disabled={!base.trim()}>Conectar</button>
       </div>

@@ -10,7 +10,7 @@ Reconvierte el puente nativo (window.tfBridge / QWebChannel) en una API:
 El motor headless es la única fuente de verdad; escritorio y móvil hablan esta
 API. Los métodos opcionales se cargan por plugins (ver `_load_plugins`).
 
-Auth: bearer token (env PCREATIVE STUDIO_API_TOKEN, o ~/.config/pcreative-studio/api_token.txt).
+Auth: bearer token (env PCREATIVE_STUDIO_API_TOKEN, o ~/.config/pcreative-studio/api_token.txt).
 Pensado para vivir DETRÁS de Tailscale/WireGuard (no exponer crudo a internet).
 
 Arrancar:  uvicorn api_gateway:app --host 0.0.0.0 --port 8765
@@ -47,7 +47,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False,
 # ---------------------------------------------------------------------------
 def _token() -> str:
     import os
-    t = os.environ.get("PCREATIVE STUDIO_API_TOKEN")
+    t = os.environ.get("PCREATIVE_STUDIO_API_TOKEN")
     if t:
         return t.strip()
     p = _CFG / "api_token.txt"
@@ -60,7 +60,7 @@ def _token() -> str:
         pc.secure_file_chmod(p)
     except Exception:
         pass
-    print(f"[gateway] token generado → {p}\n[gateway] PCREATIVE STUDIO_API_TOKEN={t}")
+    print(f"[gateway] token generado → {p}\n[gateway] PCREATIVE_STUDIO_API_TOKEN={t}")
     return t
 
 
