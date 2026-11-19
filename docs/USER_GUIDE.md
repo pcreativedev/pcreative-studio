@@ -74,18 +74,21 @@ with maximum context and minimum boilerplate.
 
 ## The Web UI (Neo-Tokyo · Matrix · Kawaii)
 
-Since **v1.6.0** Pcreative Studio runs by default in a **web interface** rendered
-inside QtWebEngine and connected to the same Python backend via a `QWebChannel`
-bridge — so every screen below works exactly like the classic UI (real
-scaffolding, preview, cost, licensing, Operator… nothing is mocked).
+Pcreative Studio opens by default in the **classic native interface**
+(QWidgets). The **web interface**, rendered inside QtWebEngine and connected
+to the same Python backend via a `QWebChannel` bridge, is chosen in
+**Settings → Themes** or with `PCREATIVE_STUDIO_WEB=1`; every screen below
+works exactly like the classic UI (real scaffolding, preview, cost,
+licensing, Operator… nothing is mocked).
 
 - **Three themes**, switchable in **Settings → Themes**, each with its own boot
   splash: **Neo-Tokyo** (cyberpunk, default), **Matrix** (green terminal),
   **Kawaii** (pastel). Web themes recolor instantly; choosing a *classic*
   theme restarts the app into the native QWidget UI.
-- **Switching UI mode**: `PCREATIVE STUDIO_CLASSIC=1 pcreative-studio` forces the classic
-  native UI; `PCREATIVE STUDIO_WEB=1` forces the web UI. The choice is saved in
-  `~/.config/pcreative-studio/app_prefs.json` (`ui_mode`).
+- **Switching UI mode**: the classic native UI opens by default.
+  `PCREATIVE_STUDIO_WEB=1 pcreative-studio` forces the web UI;
+  `PCREATIVE_STUDIO_CLASSIC=1` forces the classic one. The choice is saved in
+  `~/.config/pcreative-studio/preferences.json` (`ui_mode`).
 - **Opening a project** pops it in its **own window/modal** (like the native
   ProjectWindow) — it doesn't replace the gallery. When you forge a new
   project, the **setup runs in a real terminal** (the *Setup* tab) and the view

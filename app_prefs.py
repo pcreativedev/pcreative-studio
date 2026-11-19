@@ -41,7 +41,7 @@ def set(key: str, value) -> None:  # noqa: A003 (shadow builtin OK here)
 
 
 # ── UI mode: 'web' (Neo-Tokyo WebEngine) | 'classic' (QWidgets nativo) ────
-def ui_mode(fallback: str = "web") -> str:
+def ui_mode(fallback: str = "classic") -> str:
     return get("ui_mode", fallback) or fallback
 
 

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Sin publicar]
 
+### Changed
+- Pcreative Studio arranca por defecto en la UI clásica nativa (QWidgets). La web Neo-Tokyo se elige en Ajustes → Temas o con `PCREATIVE_STUDIO_WEB=1`.
+
+### Fixed
+- Las variables `PCREATIVE_STUDIO_CLASSIC` y `PCREATIVE_STUDIO_WEB` llevaban un espacio en el nombre desde el cambio de marca y no se podían usar.
+- La guía de usuario seguía diciendo que la interfaz web es la de por defecto; ahora dice que es la clásica y que la web se elige en Ajustes → Temas o con `PCREATIVE_STUDIO_WEB=1`.
+
 ## [2.3.0] - 2026-09-10
 
 ### Added

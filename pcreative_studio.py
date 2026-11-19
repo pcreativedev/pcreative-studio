@@ -8227,21 +8227,14 @@ def main():
         app.setWindowIcon(_icon)
 
 
-    # UI principal: por defecto la interfaz Neo-Tokyo (web prototype exacto
-    # renderizado en WebEngine con datos reales vía puente). La UI clásica de
-    # widgets sigue disponible con PCREATIVE STUDIO_CLASSIC=1 (acceso a todo lo que
-    # aún no está cableado en la web).
-    # Modo de UI: 'web' (Neo-Tokyo WebEngine, por defecto) o 'classic' (QWidgets
-    # nativo). Lo decide app_prefs.ui_mode() (el usuario lo cambia desde
-    # Settings → Temas) o el env PCREATIVE STUDIO_CLASSIC=1 / PCREATIVE STUDIO_WEB=1.
     try:
         import app_prefs as _ap
         _mode = _ap.ui_mode()
     except Exception:
-        _mode = "web"
-    if os.environ.get("PCREATIVE STUDIO_CLASSIC") == "1":
         _mode = "classic"
-    elif os.environ.get("PCREATIVE STUDIO_WEB") == "1":
+    if os.environ.get("PCREATIVE_STUDIO_CLASSIC") == "1":
+        _mode = "classic"
+    elif os.environ.get("PCREATIVE_STUDIO_WEB") == "1":
         _mode = "web"
     w = None
     if _mode != "classic":

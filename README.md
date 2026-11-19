@@ -219,8 +219,8 @@ python pcreative_studio.py
 - **Web UI (Neo-Tokyo · Matrix · Kawaii)** — Pcreative Studio ships a full
   web interface (rendered in QtWebEngine) with three switchable themes,
   each with its own boot splash. Every screen is wired to the same real
-  backend as the classic UI. Switch in Settings → Themes; set
-  `PCREATIVE STUDIO_CLASSIC=1` for the native QWidget UI. See [Web UI](#web-ui).
+  backend as the classic UI. The native QWidget UI opens by default; switch
+  in Settings → Themes or set `PCREATIVE_STUDIO_WEB=1`. See [Web UI](#web-ui).
 - **60+ stacks** — Next.js, Astro, Laravel, WordPress (5 builder packs
   with MCP-adapter), **e-commerce stacks** (7 Shopify variants +
   Magento/Hyvä, Saleor, Vendure, BigCommerce, PrestaShop, OpenCart,
@@ -285,9 +285,9 @@ scaffolder, preview, cost tracker, licensing and Operator as the classic UI.
   credential/dependency/onboarding/theme-editor/Figma dialogs), Operator/Hermes
   (power · mission phases · Chat · Admin dashboard), and a Command Palette
   (⌘/Ctrl+K).
-- **Toggle**: `PCREATIVE STUDIO_CLASSIC=1 pcreative-studio` forces the native QWidget UI;
-  `PCREATIVE STUDIO_WEB=1` forces the web UI. The choice persists in
-  `~/.config/pcreative-studio/app_prefs.json` (`ui_mode`).
+- **Toggle**: the native QWidget UI is the default. `PCREATIVE_STUDIO_WEB=1 pcreative-studio`
+  forces the web UI; `PCREATIVE_STUDIO_CLASSIC=1` forces the native one. The choice persists in
+  `~/.config/pcreative-studio/preferences.json` (`ui_mode`).
 
 ## License
 
