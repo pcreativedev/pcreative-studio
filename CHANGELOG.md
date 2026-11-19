@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Las variables `PCREATIVE_STUDIO_CLASSIC` y `PCREATIVE_STUDIO_WEB` llevaban un espacio en el nombre desde el cambio de marca y no se podían usar.
 - Las demás variables con el mismo espacio del cambio de marca pasan a guion bajo: `PCREATIVE_STUDIO_NO_SPLASH`, `PCREATIVE_STUDIO_API_TOKEN`, `PCREATIVE_STUDIO_TERMINAL_DIR` y `PCREATIVE_STUDIO_SOFTWARE_GL`, además de los delimitadores de los heredoc de los scripts de setup. La guía y la PWA móvil ya las nombran bien.
 - La guía de usuario seguía diciendo que la interfaz web es la de por defecto; ahora dice que es la clásica y que la web se elige en Ajustes → Temas o con `PCREATIVE_STUDIO_WEB=1`.
+- El contrato de tema busca el clon local de pcreative Commerce también dentro de la carpeta `pcreative-commerce/`, sin dejar de mirar las carpetas de antes.
+
+### Added
+- La regla de estilo «sin comentarios ni emojis» entra en el fichero de contexto del proyecto solo si el usuario tiene `ESTILO-CODIGO.md` en su contexto (privado o `context/`).
+
+### Security
+- El contrato de tema por npm se fija a `@pcreative/theme-contract@2.0.2` en vez de `@latest`.
+- El `.gitignore` ignora cualquier `*_private.py`, además de los módulos privados que ya tenía con nombre.
 
 ## [2.3.0] - 2026-09-10
 

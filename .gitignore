@@ -134,6 +134,8 @@ pcreative_studio_private.py
 vps_panel_private.py
 # --- Catálogo: los tres stacks de Pterodactyl (línea de producto, NO publicar) ---
 stacks_private.py
+# --- Cualquier otro módulo privado ---
+*_private.py
 # --- Scraper de catálogo de productos ---
 product_scraper.py
 catalog_panel.py

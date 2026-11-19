@@ -36,21 +36,25 @@ Cada stack tiene:
 # trabajando EN el contrato y quiere el suyo, no el de npm), y si no, npm. Si
 # falla todo se avisa y el setup SIGUE: abortar aquí deja al usuario sin
 # skills, sin MCP y sin agente, que es lo que de verdad aporta el programa.
+_PCC_CONTRATO_NPM = "@pcreative/theme-contract@2.0.2"
+
 _PCC_LOCALIZAR_REPO = (
     'PCC_DIR=""; PCC_CMD=""; '
-    'for __d in "$PCC_REPO" "$HOME/Proyectos/pcreative-commerce-rebrand" '
-    '"$HOME/Proyectos/pcreative-commerce" "$HOME/pcreative-commerce"; do '
+    'for __d in "$PCC_REPO" "$HOME/Proyectos/pcreative-commerce/pcreative-commerce-rebrand" '
+    '"$HOME/Proyectos/pcreative-commerce/pcreative-commerce" '
+    '"$HOME/Proyectos/pcreative-commerce-rebrand" "$HOME/Proyectos/pcreative-commerce" '
+    '"$HOME/pcreative-commerce"; do '
     '  if [ -n "$__d" ] && [ -f "$__d/packages/theme-contract/bin/pcc-theme.mjs" ]; then '
     '    PCC_DIR="$__d"; break; fi; done; '
     'if [ -n "$PCC_DIR" ]; then '
     '  PCC_CMD="node $PCC_DIR/packages/theme-contract/bin/pcc-theme.mjs"; '
     '  echo "  contrato de tema: $PCC_DIR (clon local)"; '
-    'elif npx --yes @pcreative/theme-contract@latest --version >/dev/null 2>&1; then '
-    '  PCC_CMD="npx --yes @pcreative/theme-contract@latest"; '
-    '  echo "  contrato de tema: @pcreative/theme-contract (npm)"; '
+    f'elif npx --yes {_PCC_CONTRATO_NPM} --version >/dev/null 2>&1; then '
+    f'  PCC_CMD="npx --yes {_PCC_CONTRATO_NPM}"; '
+    f'  echo "  contrato de tema: {_PCC_CONTRATO_NPM} (npm)"; '
     'else '
     '  echo "  ⚠  No hay contrato de tema: ni clon local ni npm."; '
-    '  echo "     Con red: npx @pcreative/theme-contract init …"; '
+    f'  echo "     Con red: npx {_PCC_CONTRATO_NPM} init …"; '
     '  echo "     Sin red: clona el repo y exporta PCC_REPO=/ruta/al/clon"; '
     'fi'
 )

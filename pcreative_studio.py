@@ -1224,6 +1224,17 @@ def gh_list_repos(limit: int = 200) -> list[dict]:
         return []
 
 
+def _existe_context(name: str) -> bool:
+    priv = globals().get("CONTEXT_PRIVATE_DIR")
+    for base in (priv, CONTEXT_DIR):
+        try:
+            if base and (base / name).is_file():
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def _read_context(name: str) -> str:
     """Lee un MD de context/ del builder. Prioridad (misma convención que el
     discovery de context-private): versión PRIVADA del usuario
@@ -4051,6 +4062,25 @@ def write_setup_script(
         niche=niche,
         ai_analysis_kind=ai_analysis_kind,
     )
+    if _existe_context("ESTILO-CODIGO.md"):
+        ctx_md += (
+            "\n\n## Estilo de código — SIN COMENTARIOS NI EMOJIS\n\n"
+            "En este proyecto **no se escribe ni un comentario en el código**: ni cabeceras "
+            "de fichero, ni JSDoc, ni docstrings, ni notas al margen. Y **ni un emoji** en el "
+            "código: ni en comentarios, ni en nombres, ni en constantes. Los símbolos que un "
+            "programa imprime por pantalla son otra cosa: eso es producto.\n\n"
+            "El porqué de cada decisión va al mensaje del commit o a la documentación, nunca "
+            "dentro del código. Lo que explicaría un comentario lo dicen los nombres largos, "
+            "las funciones cortas y las constantes con nombre: si un trozo necesita comentario "
+            "para entenderse, se reescribe hasta que no lo necesite.\n\n"
+            "Excepción, porque no es código: los `.env.example` y la documentación que recibe "
+            "el comprador sí llevan texto explicativo.\n\n"
+            "Si esto es un producto para ThemeForest o CodeCanyon, esos mercados piden "
+            "comentarios HTML marcando las secciones: se decide producto por producto, "
+            "así que **pregunta antes** de escribir uno.\n\n"
+            "Está entero en `context/ESTILO-CODIGO.md`.\n"
+        )
+
 
     # Si se van a instalar skills de agente (autoskills / UI-UX Pro), el
     # agente DEBE saber que existen y usarlas. Sin esto arranca sin ellas en
