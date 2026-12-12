@@ -10,9 +10,11 @@ Se abre automáticamente en el primer arranque si faltan tools requeridas
 """
 from __future__ import annotations
 
+import html
 import shlex
+import uuid
 
-from PyQt6.QtCore import Qt, QProcess, QProcessEnvironment
+from PyQt6.QtCore import Qt, QProcess, QProcessEnvironment, QTimer
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QCheckBox, QPushButton,
@@ -35,6 +37,22 @@ class DependencyWizard(QDialog):
         self._steps: list[ds.InstallStep] = []
         self._step_idx = 0
         self._proc: QProcess | None = None
+        self._term_steps: list[ds.InstallStep] = []
+        self._last_results: dict[str, tuple[str, str]] = {}
+        self._win_proc = None
+        self._win_run = ""
+        self._win_seen = 0
+        self._win_planned: list[str] = []
+        self._win_grace = 0
+        self._win_timer = QTimer(self)
+        self._win_timer.setInterval(1000)
+        self._win_timer.timeout.connect(self._poll_windows_results)
+        self._busy = False
+        self._term_status = None
+        self._term_timer = QTimer(self)
+        self._term_timer.setInterval(1000)
+        self._term_timer.timeout.connect(self._poll_terminal_status)
+        self._load_windows_results()
 
         root = QVBoxLayout(self)
 
@@ -57,57 +75,10 @@ class DependencyWizard(QDialog):
         root.addWidget(sub)
 
         # Lista de herramientas con estado + checkbox
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        inner = QWidget()
-        self._list_lay = QVBoxLayout(inner)
-        self._list_lay.setSpacing(4)
-
-        # Agrupar por categoría: Core (imprescindible) · IA (agentes) ·
-        # Stacks (runtimes que solo necesitas si usas ese stack). Las stack
-        # tools van DESmarcadas por defecto (se instalan a demanda).
-        cat_titles = {
-            "core":  "🔧 Imprescindibles (Node, git)",
-            "ai":    "🤖 Agentes de IA",
-            "stack": "📦 Runtimes de stacks (instala solo el que vayas a usar)",
-            "operator": "🚀 Operator (opcional — Hermes para misiones autónomas)",
-        }
-        for cat in ("core", "ai", "stack", "operator"):
-            tools = [t for t in ds.TOOLS if t.category == cat]
-            if not tools:
-                continue
-            header = QLabel(cat_titles.get(cat, cat))
-            header.setStyleSheet("font-weight:bold; color:#7aa2f7; margin-top:8px;")
-            self._list_lay.addWidget(header)
-
-            for tool in tools:
-                installed = ds.is_installed(tool)
-                row = QFrame()
-                row_lay = QHBoxLayout(row)
-                row_lay.setContentsMargins(16, 2, 6, 2)
-
-                cb = QCheckBox()
-                # Marcar lo que falta, SALVO runtimes de stack y el Operator
-                # (Hermes) — esos son opcionales / a demanda.
-                cb.setChecked(not installed and cat not in ("stack", "operator"))
-                cb.setEnabled(not installed)
-                self._checks[tool.key] = cb
-                row_lay.addWidget(cb)
-
-                status = "✅" if installed else "⬇️"
-                req = " <span style='color:#e06c75'>(requerido)</span>" if tool.required else ""
-                txt = QLabel(
-                    f"{status} <b>{tool.name}</b>{req}<br>"
-                    f"<small style='color:#888'>{tool.description}</small>"
-                )
-                txt.setTextFormat(Qt.TextFormat.RichText)
-                txt.setWordWrap(True)
-                row_lay.addWidget(txt, 1)
-                self._list_lay.addWidget(row)
-
-        self._list_lay.addStretch()
-        scroll.setWidget(inner)
-        root.addWidget(scroll, 1)
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._build_tool_list()
+        root.addWidget(self._scroll, 1)
 
         # Log de instalación
         self._log = QPlainTextEdit()
@@ -138,18 +109,81 @@ class DependencyWizard(QDialog):
         self._update_install_enabled()
 
     # ── Helpers ─────────────────────────────────────────────────────────
+    def _build_tool_list(self):
+        inner = QWidget()
+        self._list_lay = QVBoxLayout(inner)
+        self._list_lay.setSpacing(4)
+        self._checks = {}
+
+        # Agrupar por categoría: Core (imprescindible) · IA (agentes) ·
+        # Stacks (runtimes que solo necesitas si usas ese stack). Las stack
+        # tools van DESmarcadas por defecto (se instalan a demanda).
+        cat_titles = {
+            "core":  "🔧 Imprescindibles (Node, git)",
+            "ai":    "🤖 Agentes de IA",
+            "stack": "📦 Runtimes de stacks (instala solo el que vayas a usar)",
+            "operator": "🚀 Operator (opcional — Hermes para misiones autónomas)",
+        }
+        for cat in ("core", "ai", "stack", "operator"):
+            tools = [t for t in ds.TOOLS if t.category == cat]
+            if not tools:
+                continue
+            header = QLabel(cat_titles.get(cat, cat))
+            header.setStyleSheet("font-weight:bold; color:#7aa2f7; margin-top:8px;")
+            self._list_lay.addWidget(header)
+
+            for tool in tools:
+                installed = ds.is_installed(tool)
+                row = QFrame()
+                row_lay = QHBoxLayout(row)
+                row_lay.setContentsMargins(16, 2, 6, 2)
+
+                cb = QCheckBox()
+                # Marcar lo que falta, SALVO runtimes de stack y el Operator
+                # (Hermes) — esos son opcionales / a demanda.
+                cb.setChecked(not installed and cat not in ("stack", "operator"))
+                cb.setEnabled(not installed)
+                cb.toggled.connect(lambda _checked: self._update_install_enabled())
+                self._checks[tool.key] = cb
+                row_lay.addWidget(cb)
+
+                status = "✅" if installed else "⬇️"
+                req = " <span style='color:#e06c75'>(requerido)</span>" if tool.required else ""
+                txt = QLabel(
+                    f"{status} <b>{tool.name}</b>{req}<br>"
+                    f"<small style='color:#888'>{tool.description}</small>"
+                    f"{self._last_result_html(tool, installed)}"
+                )
+                txt.setTextFormat(Qt.TextFormat.RichText)
+                txt.setWordWrap(True)
+                row_lay.addWidget(txt, 1)
+                self._list_lay.addWidget(row)
+
+        self._list_lay.addStretch()
+        self._scroll.setWidget(inner)
+
+    def _last_result_html(self, tool: ds.Tool, installed: bool) -> str:
+        last = self._last_results.get(tool.key)
+        if not last or (installed and last[0] in ("ok", "ya")):
+            return ""
+        status, text = last
+        color = {"fallo": "#e06c75", "no_detectado": "#e5c07b", "sin_resultado": "#e5c07b",
+                 "reinicio": "#e5c07b"}.get(status, "#98c379")
+        label = "Último intento: falló" if status == "fallo" else "Último intento"
+        return f"<br><small style='color:{color}'>{label}: {html.escape(text)}</small>"
+
     def _selected_tools(self) -> list[ds.Tool]:
         return [t for t in ds.TOOLS
                 if self._checks[t.key].isChecked() and self._checks[t.key].isEnabled()]
 
     def _update_install_enabled(self):
-        self._btn_install.setEnabled(bool(self._selected_tools()))
+        self._btn_install.setEnabled(not self._busy and bool(self._selected_tools()))
 
     def _refresh(self):
-        """Re-evalúa qué hay instalado y reconstruye el diálogo."""
-        new = DependencyWizard(self.parent())
-        new.show()
-        self.close()
+        pc.refresh_process_path()
+        self._load_windows_results()
+        self._build_tool_list()
+        self._update_install_enabled()
 
     def _log_line(self, text: str):
         self._log.appendPlainText(text)
@@ -157,14 +191,69 @@ class DependencyWizard(QDialog):
             self._log.verticalScrollBar().maximum()
         )
 
+    def _set_busy(self, busy: bool):
+        self._busy = busy
+        self._scroll.setEnabled(not busy)
+        self._btn_refresh.setEnabled(not busy)
+        self._update_install_enabled()
+
+    def _confirm_close(self) -> bool:
+        if pc.IS_WINDOWS:
+            detail = ("La ventana de PowerShell seguirá instalando por su cuenta. "
+                      "Cuando vuelvas a abrir este asistente verás el resultado de cada paso.")
+        else:
+            detail = ("Se detendrá el paso que está en marcha. Lo que se esté instalando "
+                      "en la terminal seguirá allí.")
+        answer = QMessageBox.question(
+            self, "Setup",
+            "La instalación todavía no ha terminado.\n\n" + detail + "\n\n¿Cerrar igualmente?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        return answer == QMessageBox.StandardButton.Yes
+
+    def _abandon_install(self):
+        self._win_timer.stop()
+        self._term_timer.stop()
+        self._term_status = None
+        self._win_proc = None
+        proc, self._proc = self._proc, None
+        if proc is not None and proc.state() != QProcess.ProcessState.NotRunning:
+            proc.finished.disconnect()
+            proc.errorOccurred.disconnect()
+            proc.kill()
+            proc.waitForFinished(3000)
+        self._busy = False
+
+    def reject(self):
+        if self._busy:
+            if not self._confirm_close():
+                self._log_line("La instalación sigue en marcha; el asistente se puede cerrar "
+                               "cuando termine.")
+                return
+            self._abandon_install()
+        super().reject()
+
+    def _summary_line(self, statuses) -> str:
+        statuses = list(statuses)
+        good = sum(st in ("ok", "ya") for st in statuses)
+        reboot = statuses.count("reinicio")
+        bad = len(statuses) - good - reboot
+        parts = [f"{good} correcta(s)"]
+        if reboot:
+            parts.append(f"{reboot} pide(n) reiniciar")
+        parts.append(f"{bad} con problemas")
+        return ", ".join(parts) + "."
+
     # ── Instalación secuencial ──────────────────────────────────────────
     def _start_install(self):
+        if self._busy:
+            return
         tools = self._selected_tools()
         if not tools:
             return
         steps, warnings = ds.install_plan(tools)
         for w in warnings:
-            self._log_line(f"⚠  {w}")
+            self._log_line(f"Aviso: {w}")
         if not steps:
             QMessageBox.information(
                 self, "Setup",
@@ -173,105 +262,109 @@ class DependencyWizard(QDialog):
             )
             return
 
-        self._btn_install.setEnabled(False)
-        self._btn_refresh.setEnabled(False)
-        self._btn_close.setEnabled(False)
+        self._set_busy(True)
 
-        # Windows: si algún paso requiere admin (winget, instaladores .exe/.msi)
-        # lo hacemos TODO en UNA ventana elevada (un solo UAC) lanzada con
-        # ShellExecuteW("runas") — la vía Win32 estándar y fiable, DESACOPLADA
-        # de Qt (no es un QProcess hijo que Qt mate al cambiar de ventana).
-        # Meter winget + npm + instaladores en el mismo .ps1 (con un refresh de
-        # PATH entre medias) resuelve además el orden Node→npm.
-        if pc.IS_WINDOWS and any(s.elevated for s in steps):
-            self._log_line(f"▶ Plan: {len(steps)} paso(s) — todo en una "
-                           "ventana elevada (un solo UAC).\n")
-            self._launch_windows_elevated_all(steps)
+        if pc.IS_WINDOWS:
+            self._start_windows_install(steps)
             return
 
-        # Linux/Mac (o Windows solo-npm): QProcess directo + terminal sudo.
+        for s in steps:
+            self._last_results.pop(s.tool_key, None)
         self._term_steps = [s for s in steps if s.needs_terminal]
         self._steps = [s for s in steps if not s.needs_terminal]
         self._step_idx = 0
-        self._log_line(f"▶ Plan: {len(steps)} paso(s) "
+        self._log_line(f"Plan: {len(steps)} paso(s) "
                        f"({len(self._steps)} directos, {len(self._term_steps)} "
                        f"en terminal). Empezando…\n")
         self._run_next_step()
 
-    def _launch_windows_elevated_all(self, steps):
-        """Windows: instala TODO en una única ventana elevada (un solo UAC).
+    def _windows_result_path(self):
+        return pc.app_config_dir() / ds.WIN_RESULT_FILE
 
-        Construye un .ps1 con 1) los `winget install`, 2) un refresh de PATH
-        (para ver Node/PHP recién instalados), 3) los `npm -g` y 4) los
-        instaladores .exe (Composer). Lo lanza con `ShellExecuteW(.., "runas")`
-        → UAC fiable y proceso DESACOPLADO de la app Qt (no es un QProcess hijo
-        que muera). El usuario ve el progreso y, al cerrar, pulsa Re-detectar.
-        """
-        import ctypes
-        winget = [s for s in steps if s.elevated]
-        rest = [s for s in steps if not s.elevated]
-        lines = [
-            "$ErrorActionPreference = 'Continue'",
-            # winget vive en WindowsApps (PATH de usuario): asegurarlo en la
-            # sesión elevada por si el token admin no lo hereda.
-            '$env:PATH = "$env:LOCALAPPDATA\\Microsoft\\WindowsApps;" + $env:PATH',
-            "",
-        ]
-        if winget:
-            lines.append("Write-Host '== winget ==' -ForegroundColor Cyan")
-            lines += [" ".join(s.argv) for s in winget]
-            lines += [
-                "",
-                "# Refrescar PATH para ver Node/PHP recién instalados",
-                '$env:PATH = [Environment]::GetEnvironmentVariable("Path","Machine")'
-                ' + ";" + [Environment]::GetEnvironmentVariable("Path","User")'
-                ' + ";" + $env:PATH',
-                "",
-            ]
-        for s in rest:
-            # win_url / win_ps_install llegan como ['powershell',..,'-Command',INNER]
-            # → escribimos el INNER tal cual (ya es PowerShell). npm llega como
-            # ['cmd','/c','npm',...] → lo unimos literal.
-            if s.argv and s.argv[0].lower().startswith("powershell"):
-                lines.append(s.argv[-1])
-            else:
-                lines.append(" ".join(s.argv))
-        lines += [
-            "",
-            "Write-Host ''",
-            "Write-Host '=== Instalacion terminada. Pulsa Enter para cerrar. ===' "
-            "-ForegroundColor Green",
-            "Read-Host | Out-Null",
-        ]
-        try:
-            batch = pc.app_config_dir() / "winget_batch.ps1"
-            batch.parent.mkdir(parents=True, exist_ok=True)
-            batch.write_text("\r\n".join(lines), encoding="utf-8")
-        except Exception as e:
-            self._log_line(f"✗ no pude escribir el batch elevado: {e}\n")
-            self._finish_install()
+    def _load_windows_results(self):
+        data = ds.read_install_results(self._windows_result_path())
+        if not data:
             return
-        self._log_line("── Instalando winget + npm + instaladores en una "
-                       "ventana elevada…")
-        self._log_line("   Aprueba el UAC. Cuando la ventana diga 'terminada', "
-                       "ciérrala y pulsa 🔄 Re-detectar.\n")
-        params = f'-NoProfile -ExecutionPolicy Bypass -File "{batch}"'
+        for tool, status, text in ds.describe_results(data["steps"]):
+            self._last_results[tool.key] = (status, text)
+
+    def _start_windows_install(self, steps):
+        workdir = pc.app_config_dir()
+        self._win_run = uuid.uuid4().hex
+        self._win_seen = 0
+        self._win_grace = 0
+        self._win_planned = [s.tool_key for s in steps]
         try:
-            r = int(ctypes.windll.shell32.ShellExecuteW(
-                None, "runas", "powershell.exe", params, None, 1))
-        except Exception as e:
-            r = 0
-            self._log_line(f"✗ ShellExecuteW falló: {e}\n")
-        if r <= 32:
-            self._log_line(f"⚠ No se pudo abrir la ventana elevada (código {r}). "
-                           "¿Rechazaste el UAC? Pulsa Instalar para reintentar.\n")
-        else:
-            QMessageBox.information(
-                self, "Setup",
-                "Se abrió una ventana elevada que instala todo "
-                "(winget + npm + Composer).\n\nAprueba el UAC. Cuando la "
-                "ventana diga 'terminada', ciérrala y pulsa 🔄 Re-detectar.")
-        self._finish_install()
+            workdir.mkdir(parents=True, exist_ok=True)
+            for name in (ds.WIN_RESULT_FILE, ds.WIN_MACHINE_RESULT_FILE,
+                         ds.WIN_USER_SCRIPT, ds.WIN_MACHINE_SCRIPT, *ds.WIN_LEGACY_FILES):
+                (workdir / name).unlink(missing_ok=True)
+            for name, data in ds.windows_install_scripts(steps, workdir, self._win_run).items():
+                (workdir / name).write_bytes(data)
+        except OSError as e:
+            self._log_line(f"No se pudo preparar la instalación: {e}\n")
+            self._set_busy(False)
+            return
+
+        elevated = [s for s in steps if s.elevated]
+        user = [s for s in steps if not s.elevated]
+        self._log_line(f"Plan: {len(steps)} paso(s): {len(elevated)} como administrador "
+                       f"y {len(user)} en tu usuario.")
+        for s in elevated:
+            self._log_line(f"   [admin] {s.label}")
+        for s in user:
+            self._log_line(f"   [usuario] {s.label}")
+        if elevated:
+            self._log_line("Windows pedirá permiso de administrador una vez.")
+        self._log_line("La instalación sigue en una ventana aparte; aquí verás el "
+                       "resultado de cada paso.\n")
+        argv = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                "-File", str(workdir / ds.WIN_USER_SCRIPT)]
+        try:
+            self._win_proc = pc.launch_in_new_console(argv)
+        except OSError as e:
+            self._log_line(f"No se pudo abrir PowerShell: {e}\n")
+            self._set_busy(False)
+            return
+        self._win_timer.start()
+
+    def _poll_windows_results(self):
+        data = ds.read_install_results(self._windows_result_path())
+        if data and data.get("run") == self._win_run:
+            entries = data["steps"]
+            for entry in entries[self._win_seen:]:
+                tool = ds.TOOLS_BY_KEY.get(str(entry.get("key")))
+                name = tool.name if tool else str(entry.get("key"))
+                self._log_line(f"   Paso terminado: {name}")
+            self._win_seen = len(entries)
+            if data.get("done"):
+                self._finish_windows_install()
+                return
+        if self._win_proc is not None and self._win_proc.poll() is not None:
+            self._win_grace += 1
+            if self._win_grace >= 3:
+                self._log_line("La ventana de instalación se cerró antes de terminar.")
+                self._finish_windows_install()
+
+    def _finish_windows_install(self):
+        self._win_timer.stop()
+        self._win_proc = None
+        pc.refresh_process_path()
+        data = ds.read_install_results(self._windows_result_path())
+        entries = data["steps"] if data and data.get("run") == self._win_run else []
+        rows = ds.describe_results(entries)
+        reported = {tool.key for tool, _status, _text in rows}
+        rows += [(ds.TOOLS_BY_KEY[k], "sin_resultado", ds.NO_RESULT_TEXT)
+                 for k in dict.fromkeys(self._win_planned) if k not in reported]
+        self._log_line("\nResultado:")
+        for tool, status, text in rows:
+            self._last_results[tool.key] = (status, text)
+            label = {"ok": "OK", "ya": "OK", "fallo": "FALLO",
+                     "reinicio": "REINICIAR"}.get(status, "AVISO")
+            self._log_line(f"   {label}  {tool.name}: {text}")
+        self._log_line("\n" + self._summary_line(status for _tool, status, _text in rows))
+        self._build_tool_list()
+        self._set_busy(False)
 
     def _run_next_step(self):
         if self._step_idx >= len(self._steps):
@@ -312,34 +405,77 @@ class DependencyWizard(QDialog):
         banner = (
             "echo '' ; "
             "echo '════════════════════════════════════════════════' ; "
-            "echo '  ✅ Runtimes instalados.' ; "
-            "echo '  Cierra esta ventana y pulsa 🔄 Re-detectar en Pcreative Studio.' ; "
+            "echo '  Instalación terminada.' ; "
+            "echo '  Cierra esta ventana y pulsa Re-detectar en Pcreative Studio.' ; "
             "echo '════════════════════════════════════════════════'"
         )
-        cmds_with_banner = f"{cmds} ; {banner}"
+        workdir = pc.app_config_dir()
+        status = workdir / f"deps_term_{uuid.uuid4().hex}.status"
+        partial = status.with_name(status.name + ".tmp")
+        cmds_with_banner = (f"{cmds} ; printf '%s\\n' \"$?\" > {shlex.quote(str(partial))} && "
+                            f"mv -f {shlex.quote(str(partial))} {shlex.quote(str(status))} ; "
+                            f"{banner}")
         self._log_line("\n── Pasos con permisos de administrador (sudo):")
         self._log_line(f"   {cmds}")
         try:
-            pc.open_in_terminal(str(pc.app_config_dir()),
-                                command=cmds_with_banner, hold=True)
-            self._log_line("   → Abrí una terminal: teclea tu contraseña ahí.\n")
-            QMessageBox.information(
-                self, "Setup",
-                "Los runtimes que necesitan permisos de administrador "
-                "(Rust, Go, Deno, Ruby, Hugo…) se están instalando en una "
-                "terminal aparte.\n\nTeclea tu contraseña sudo ahí. Cuando "
-                "termine, pulsa 🔄 Re-detectar.",
-            )
+            workdir.mkdir(parents=True, exist_ok=True)
+            opened = pc.open_in_terminal(str(workdir), command=cmds_with_banner, hold=True)
         except Exception as e:
-            self._log_line(f"   ✗ no se pudo abrir terminal: {e}\n")
+            opened = None
+            self._log_line(f"   No se pudo abrir la terminal: {e}")
+        if opened is None:
             self._log_line(f"   Ejecuta a mano:\n   {cmds}\n")
+            for s in self._term_steps:
+                self._last_results[s.tool_key] = ("sin_resultado",
+                                                  "no se pudo abrir una terminal; hazlo a mano")
+            self._finish_install()
+            return
+        self._term_status = status
+        self._term_timer.start()
+        self._log_line("   Abrí una terminal: teclea tu contraseña ahí. Espero a que termine "
+                       "para dar el resultado.")
+        self._log_line("   Si cierras la terminal antes de que acabe, pulsa Cerrar.\n")
+        QMessageBox.information(
+            self, "Setup",
+            "Los paquetes que necesitan permisos de administrador se están "
+            "instalando en una terminal aparte.\n\nTeclea tu contraseña sudo ahí. "
+            "Este asistente mostrará el resultado cuando termine.",
+        )
+
+    def _poll_terminal_status(self):
+        status = self._term_status
+        if status is None or not status.exists():
+            return
+        self._term_timer.stop()
+        self._term_status = None
+        try:
+            code = int(status.read_text().strip() or "-1")
+        except (OSError, ValueError):
+            code = -1
+        status.unlink(missing_ok=True)
+        pc.refresh_process_path()
+        self._log_line(f"La terminal terminó (código {code}).")
+        for s in self._term_steps:
+            tool = ds.TOOLS_BY_KEY.get(s.tool_key)
+            if tool is None:
+                found = s.tool_key == "homebrew" and ds.macos_brew_path() is not None
+            else:
+                found = ds.is_installed(tool)
+            if found:
+                self._last_results[s.tool_key] = ("ok", "instalado")
+            else:
+                self._last_results[s.tool_key] = (
+                    "fallo", f"no aparece tras la terminal (código {code})")
         self._finish_install()
 
     def _finish_install(self):
-        self._log_line("\n✅ Instalación lanzada. Pulsa 🔄 Re-detectar para verificar.")
-        self._btn_refresh.setEnabled(True)
-        self._btn_close.setEnabled(True)
-        self._btn_install.setEnabled(True)
+        pc.refresh_process_path()
+        done = [s for s in self._steps + self._term_steps if s.tool_key in self._last_results]
+        if done:
+            self._log_line("\n" + self._summary_line(
+                self._last_results[s.tool_key][0] for s in done))
+        self._build_tool_list()
+        self._set_busy(False)
 
     def _on_proc_output(self):
         if not self._proc:
@@ -352,62 +488,25 @@ class DependencyWizard(QDialog):
     def _on_step_finished(self, code: int, _status):
         step = self._steps[self._step_idx]
         name = step.label.replace('Instalando ', '').rstrip('…')
-        # Refrescar el PATH (Windows) ANTES de re-comprobar, para que el
-        # binario recién instalado se vea sin reiniciar la app.
-        self._refresh_windows_path()
-        # winget devuelve exit≠0 cuando el paquete YA estaba instalado /
-        # actualizado; brew a veces también. No nos fiamos solo del código:
-        # si el binario está ahora en PATH, lo damos por bueno.
-        tool = next((t for t in ds.TOOLS if t.key == step.tool_key), None)
+        pc.refresh_process_path()
+        tool = ds.TOOLS_BY_KEY.get(step.tool_key)
         if code == 0 or (tool is not None and ds.is_installed(tool)):
-            self._log_line(f"   ✓ {name} OK\n")
+            self._log_line(f"   OK  {name}\n")
+            self._last_results[step.tool_key] = ("ok", "instalado")
         else:
-            self._log_line(f"   ✗ falló (exit {code}) — continúo con el resto\n")
+            self._log_line(f"   FALLO  {name} (código {code}); continúo con el resto\n")
+            self._last_results[step.tool_key] = ("fallo", f"el instalador devolvió el código {code}")
         self._step_idx += 1
         self._run_next_step()
 
-    def _refresh_windows_path(self):
-        """Refresca el PATH del proceso para que los binarios recién
-        instalados se vean sin reiniciar la app.
-
-        - macOS: añade los bin estándar de Homebrew (las apps GUI no los
-          heredan del shell de login).
-        - Windows: relee PATH de HKLM + HKCU del registro.
-        """
-        if pc.IS_MACOS:
-            import os
-            cur = os.environ.get("PATH", "")
-            for d in ("/opt/homebrew/bin", "/opt/homebrew/sbin",
-                      "/usr/local/bin", "/usr/local/sbin"):
-                if os.path.isdir(d) and d not in cur.split(os.pathsep):
-                    cur = d + os.pathsep + cur
-            os.environ["PATH"] = cur
-            return
-        if not pc.IS_WINDOWS:
-            return
-        try:
-            import winreg, os
-            parts = []
-            for hive, sub in (
-                (winreg.HKEY_LOCAL_MACHINE,
-                 r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
-                (winreg.HKEY_CURRENT_USER, r"Environment"),
-            ):
-                try:
-                    with winreg.OpenKey(hive, sub) as k:
-                        parts.append(str(winreg.QueryValueEx(k, "Path")[0]))
-                except OSError:
-                    pass
-            if parts:
-                merged = ";".join(parts)
-                cur = os.environ.get("PATH", "")
-                os.environ["PATH"] = merged + (";" + cur if cur else "")
-        except Exception:
-            pass
-
-    def _on_proc_error(self, _err):
-        self._log_line("   ✗ no se pudo ejecutar el comando "
+    def _on_proc_error(self, err):
+        self._log_line("   No se pudo ejecutar el comando "
                        "(¿gestor de paquetes no instalado?)\n")
+        if err == QProcess.ProcessError.FailedToStart:
+            step = self._steps[self._step_idx]
+            self._last_results[step.tool_key] = ("fallo", "no se pudo ejecutar el instalador")
+            self._step_idx += 1
+            self._run_next_step()
 
 
 def maybe_run_first_run_setup(parent=None) -> bool:

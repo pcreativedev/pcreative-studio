@@ -150,6 +150,8 @@ def _add_bundled_tools_to_path() -> None:
     ]
     extra = [str(d) for d in candidates if d.is_dir()]
     if extra:
+        import platform_compat
+        platform_compat.pin_path_dirs(extra)
         os.environ["PATH"] = os.pathsep.join(extra) + os.pathsep + os.environ.get("PATH", "")
 
 
@@ -163,14 +165,18 @@ def _add_user_bin_dirs_to_path() -> None:
       - ~/.npm-global/bin  → npm global con prefix custom (Linux/Mac)
       - ~/.bun/bin         → instalaciones vía bun
     """
-    home = Path.home()
-    dirs = [home / ".local" / "bin"]
     if sys.platform.startswith("win"):
-        appdata = os.environ.get("APPDATA")
-        if appdata:
-            dirs.append(Path(appdata) / "npm")
-    else:
-        dirs += [home / ".npm-global" / "bin", home / ".bun" / "bin"]
+        import platform_compat
+        npm_prefix = platform_compat.windows_npm_prefix()
+        if npm_prefix:
+            try:
+                npm_prefix.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+        platform_compat.refresh_process_path()
+        return
+    home = Path.home()
+    dirs = [home / ".local" / "bin", home / ".npm-global" / "bin", home / ".bun" / "bin"]
     extra = [str(d) for d in dirs if d.is_dir()]
     if extra:
         os.environ["PATH"] = os.pathsep.join(extra) + os.pathsep + os.environ.get("PATH", "")

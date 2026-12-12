@@ -18,6 +18,7 @@ so callers can chain / await if needed.
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -99,7 +100,7 @@ def open_in_terminal(cwd: Path | str, command: str | None = None,
             escaped = command.replace('"', r'\"')
             script = (
                 f'tell application "Terminal" to do script '
-                f'"cd {cwd_s}; {escaped}"'
+                f'"cd {shlex.quote(cwd_s)}; {escaped}"'
             )
             return subprocess.Popen(["osascript", "-e", script])
         return subprocess.Popen(["open", "-a", "Terminal", cwd_s])
@@ -275,3 +276,97 @@ def secure_dir_chmod(path: Path | str) -> None:
         os.chmod(str(path), 0o700)
     except Exception:
         pass
+
+
+_PINNED_PATH_DIRS: list[str] = []
+
+
+def pin_path_dirs(dirs: list[str]) -> None:
+    for d in dirs:
+        if d and d not in _PINNED_PATH_DIRS:
+            _PINNED_PATH_DIRS.append(d)
+
+
+def windows_npm_prefix() -> Path | None:
+    appdata = os.environ.get("APPDATA")
+    return Path(appdata) / "npm" if appdata else None
+
+
+def windows_user_bin_dirs() -> list[Path]:
+    dirs = [Path.home() / ".local" / "bin"]
+    npm_prefix = windows_npm_prefix()
+    if npm_prefix:
+        dirs.append(npm_prefix)
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        dirs.append(Path(local) / "Microsoft" / "WinGet" / "Links")
+        dirs.append(Path(local) / "Programs" / "OpenAI" / "Codex" / "bin")
+    return dirs
+
+
+def windows_registry_path() -> tuple[list[str], list[str]]:
+    if not IS_WINDOWS:
+        return [], []
+    try:
+        import winreg
+    except ImportError:
+        return [], []
+    out: list[list[str]] = []
+    for hive, sub in (
+        (winreg.HKEY_LOCAL_MACHINE,
+         r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+        (winreg.HKEY_CURRENT_USER, r"Environment"),
+    ):
+        try:
+            with winreg.OpenKey(hive, sub) as key:
+                value, kind = winreg.QueryValueEx(key, "Path")
+        except OSError:
+            out.append([])
+            continue
+        value = str(value)
+        if kind == winreg.REG_EXPAND_SZ:
+            value = winreg.ExpandEnvironmentStrings(value)
+        out.append([p for p in value.split(";") if p.strip()])
+    return out[0], out[1]
+
+
+def _merge_path(parts: list[str]) -> str:
+    seen: set[str] = set()
+    merged: list[str] = []
+    for p in parts:
+        p = p.strip()
+        if not p:
+            continue
+        norm = os.path.normcase(os.path.normpath(p))
+        if norm in seen:
+            continue
+        seen.add(norm)
+        merged.append(p)
+    return os.pathsep.join(merged)
+
+
+def refresh_process_path() -> None:
+    if IS_MACOS:
+        cur = os.environ.get("PATH", "")
+        for d in ("/opt/homebrew/bin", "/opt/homebrew/sbin",
+                  "/usr/local/bin", "/usr/local/sbin"):
+            if os.path.isdir(d) and d not in cur.split(os.pathsep):
+                cur = d + os.pathsep + cur
+        os.environ["PATH"] = cur
+        return
+    if not IS_WINDOWS:
+        return
+    npm_prefix = windows_npm_prefix()
+    user_bins = [str(d) for d in windows_user_bin_dirs() if d == npm_prefix or d.is_dir()]
+    machine, user = windows_registry_path()
+    current = os.environ.get("PATH", "").split(os.pathsep)
+    os.environ["PATH"] = _merge_path(_PINNED_PATH_DIRS + machine + user_bins + user + current)
+
+
+def launch_in_new_console(argv: list[str], env: dict | None = None) -> subprocess.Popen:
+    kwargs: dict = {"env": env}
+    if IS_WINDOWS:
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_CONSOLE", 0x10)
+    else:
+        kwargs["start_new_session"] = True
+    return subprocess.Popen(argv, **kwargs)
