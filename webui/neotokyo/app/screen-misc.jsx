@@ -1,4 +1,4 @@
-/* ================= NEO-TOKYO · Compare · Market · Settings · Licensing ================= */
+/* ================= NEO-TOKYO · Compare · Market · Settings ================= */
 
 /* ---------------- COMPARE AGENTS ---------------- */
 const COMPARE_OUT = {};
@@ -319,25 +319,10 @@ function SettingsScreen() {
       {/* ---- CREDENTIALS ---- */}
       {sub === 'creds' && (
         <div className="fade-in panel" style={{ padding: '6px 22px 16px', maxWidth: 760 }}>
-          {(_TFD.creds || [
+          <CredList creds={_TFD.creds || [
             { id: 'anthropic', label: 'Anthropic API key', color: 'var(--claude)', configured: false },
             { id: 'openrouter', label: 'OpenRouter key', color: 'var(--opencode)', configured: false },
-          ]).map((cr) => (
-            <div key={cr.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 0', borderBottom: '1px solid var(--line)' }}>
-              <span style={{ color: cr.color, fontSize: 15, width: 18 }}>◈</span>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 13.5 }}>{cr.label}</div>
-                <div className="mono faint" style={{ fontSize: 11, marginTop: 2 }}>{cr.configured ? ('✓ configurada' + (cr.via === 'oauth' ? ' · OAuth/CLI login' : cr.via === 'gh-cli' ? ' · gh CLI' : ' · API key')) : 'sin configurar'}</div>
-              </div>
-              <span style={{ width: 7, height: 7, borderRadius: 99, background: cr.configured ? 'var(--codex)' : 'var(--tx-faint)', boxShadow: cr.configured ? '0 0 8px var(--codex)' : 'none' }} />
-              <Btn variant="ghost" icon="penTool" style={{ padding: '6px 10px' }} onClick={() => {
-                if (!window.tfBridge || !window.tfBridge.set_credential) return;
-                const v = prompt('Pega la ' + cr.label + ' (vacío para borrar):');
-                if (v === null) return;
-                window.tfBridge.set_credential(cr.id, v).then(() => { cr.configured = !!v.trim(); location.reload(); });
-              }}>Editar</Btn>
-            </div>
-          ))}
+          ]} ui={NEO_CRED_UI} />
           <div className="faint" style={{ fontSize: 11.5, marginTop: 14 }}>Las claves se guardan en <span className="mono">~/.config/pcreative-studio/keys.json</span> (chmod 0600) · nunca en el proyecto.</div>
         </div>
       )}
@@ -389,217 +374,66 @@ function SettingsScreen() {
   );
 }
 
-/* ---------------- LICENSING ---------------- */
-function LicensingScreen() {
-  const real = !!(window.tfBridge && window.tfBridge.licensing_status);
-  const [st, setSt] = useState(null);
-  const [np, setNp] = useState(''); const [ne, setNe] = useState(''); const [nt, setNt] = useState('regular');
-  const [lsub, setLsub] = useState('lic');   // sub-pestaña (como la app normal)
-  const [prods, setProds] = useState(null);
-  const [gum, setGum] = useState(null);
-  const [tools, setTools] = useState('');
-  const [pingUrl, setPingUrl] = useState('');
-  const api = (path, method, body) => window.tfBridge.licensing_api(path, method || 'GET', body ? JSON.stringify(body) : '').then(j => { try { return JSON.parse(j); } catch (e) { return {}; } });
-  const refresh = () => { if (real) window.tfBridge.licensing_status().then(j => { try { setSt(JSON.parse(j)); } catch (e) {} }); };
-  useEffect(() => { refresh(); }, []);
-  const loadProds = () => api('/api/products/versions').then(r => setProds(r.data));
-  const loadGum = () => api('/api/gumroad').then(r => setGum(r.data));
-  const checkIntegrations = () => api('/api/integrations/status').then(r => setTools(JSON.stringify(r.data, null, 2)));
-  const doPing = () => { if (!pingUrl.trim()) return; api('/api/tools/ping', 'POST', { url: pingUrl }).then(r => setTools('POST /api/tools/ping → ' + r.code + '\n' + JSON.stringify(r.data, null, 2))); };
-  const create = () => {
-    if (!real || !np.trim()) return;
-    window.tfBridge.licensing_create(np, ne, nt).then(j => {
+/* ---------------- CREDENTIALS ---------------- */
+const SR_ONLY = { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 };
+const NEO_CRED_UI = {
+  row: { padding: '13px 0', borderBottom: '1px solid var(--line)' },
+  icon: { fontSize: 15, width: 18, color: 'var(--accent)' }, glyph: '◈',
+  label: { fontSize: 13.5 }, sub: { fontFamily: 'var(--font-mono)', fontSize: 11, marginTop: 2, color: 'var(--tx-faint)' },
+  dot: on => ({ width: 7, height: 7, borderRadius: 99, background: on ? 'var(--codex)' : 'var(--tx-faint)', boxShadow: on ? '0 0 8px var(--codex)' : 'none' }),
+  btn: 'btn btn-ghost', btnPri: 'btn btn-primary', btnStyle: { padding: '6px 10px' }, srOnly: SR_ONLY,
+  input: { flex: 1, minWidth: 220, background: 'var(--bg-void)', border: '1px solid var(--line-bright)', borderRadius: 7, padding: '8px 12px', color: 'var(--tx)', fontFamily: 'var(--font-mono)', fontSize: 12 },
+  error: { width: '100%', fontSize: 11.5, color: 'var(--gemini)' },
+};
+
+function CredList({ creds, ui }) {
+  const [list, setList] = useState(creds || []);
+  const [edit, setEdit] = useState(null);
+  const [val, setVal] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const B = window.tfBridge;
+  const open = id => { setEdit(id); setVal(''); setErr(''); };
+  const save = (cr, value) => {
+    if (!(B && B.set_credential)) { setErr('Sin puente con Python.'); return; }
+    setBusy(true); setErr('');
+    B.set_credential(cr.id, value).then(j => {
       let r = {}; try { r = JSON.parse(j); } catch (e) {}
-      alert(r.ok ? ('✓ Licencia creada: ' + (r.key || '')) : ('Error: ' + (r.error || r.code)));
-      refresh();
+      setBusy(false);
+      if (!r.ok) { setErr(r.error || 'No se ha podido guardar.'); return; }
+      const row = r.row && r.row.id ? r.row : { ...cr, configured: !!r.configured, via: r.configured ? 'key' : '' };
+      const orig = (creds || []).find(x => x.id === cr.id); if (orig) Object.assign(orig, row);
+      setList(l => l.map(x => x.id === cr.id ? { ...x, ...row } : x));
+      setEdit(null); setVal('');
     });
   };
-  // Vista REAL del sistema de licencias anti-nulled de Pcreative Studio.
-  if (real) {
-    return (
-      <div style={{ padding: '34px 40px 60px', position: 'relative', zIndex: 2, maxWidth: 1040 }}>
-        <Eyebrow jp="認可">LICENSING · 認可</Eyebrow>
-        <h1 style={{ fontFamily: 'var(--font-mega)', fontSize: 38, margin: '12px 0 6px' }}>LICENSE <span className="neon-text-2">FORGE</span></h1>
-        <div className="dim" style={{ fontSize: 13.5, marginBottom: 18 }}>Sistema anti-nulled: activación → JWT RS256 → verificación offline → binding de dominio → watermark. Cableado en cada tema generado.</div>
-        <div className="panel" style={{ padding: 16, marginBottom: 18, display: 'flex', alignItems: 'center', gap: 14 }}>
-          <span style={{ width: 9, height: 9, borderRadius: 99, background: st ? (st.configured ? (st.reachable ? 'var(--codex)' : 'var(--gemini)') : 'var(--tx-faint)') : 'var(--tx-faint)', boxShadow: st && st.reachable ? '0 0 8px var(--codex)' : 'none' }} />
-          <span className="mono" style={{ fontSize: 12.5 }}>
-            {!st ? 'consultando…' : !st.configured ? 'Sin backend configurado — pon tu endpoint en ~/.config/pcreative-studio/licensing.json (los usuarios de GitHub usan el suyo).'
-              : st.reachable ? ('Backend operativo · ' + (st.licenses ? st.licenses.length : 0) + ' licencias · ' + (st.products ? st.products.length : 0) + ' productos') : 'Configurado pero el backend no responde.'}
-          </span>
-          <div style={{ flex: 1 }} />
-          <Btn icon="refresh" variant="ghost" onClick={refresh}>Refrescar</Btn>
-        </div>
-
-        {/* Sub-pestañas (igual que la LicensingPanel nativa). */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
-          {[['lic', 'Licencias', '認可'], ['prod', 'Productos / Versiones', '版'], ['gum', 'Ventas (Gumroad)', '販売'], ['tools', 'Tools', '道具']].map(([k, l, jp]) => (
-            <button key={k} onClick={() => { setLsub(k); if (k === 'prod' && !prods) loadProds(); if (k === 'gum' && !gum) loadGum(); }}
-              style={{ cursor: 'pointer', padding: '8px 14px', borderRadius: 9, fontSize: 12.5, fontFamily: 'var(--font-display)',
-                background: lsub === k ? 'rgba(var(--accent-rgb),0.12)' : 'transparent', border: '1px solid ' + (lsub === k ? 'rgba(var(--accent-rgb),0.45)' : 'var(--line)'),
-                color: lsub === k ? 'var(--accent)' : 'var(--tx-dim)' }}>{l} <span className="jp faint" style={{ fontSize: 10 }}>{jp}</span></button>
-          ))}
-        </div>
-
-        {/* ---- PRODUCTOS / VERSIONES (tabla como el normal) ---- */}
-        {lsub === 'prod' && (() => {
-          const list = (prods && prods.products) || [];
-          return (
-          <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', padding: '12px 16px', borderBottom: '1px solid var(--line)' }}><div className="eyebrow" style={{ flex: 1, alignSelf: 'center' }}>PRODUCTOS · VERSIONES · 版</div><Btn icon="refresh" variant="ghost" onClick={loadProds}>Cargar</Btn></div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead><tr style={{ background: 'rgba(255,255,255,0.03)' }}>{['ID', 'Nombre', 'Versión actual', 'Build', '#Tags', 'Repo'].map(h => <th key={h} style={{ textAlign: 'left', padding: '9px 14px', fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--tx-faint)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{h}</th>)}</tr></thead>
-              <tbody>
-                {list.length ? list.map((p, i) => (
-                  <tr key={i} style={{ borderTop: '1px solid var(--line)' }}>
-                    <td className="mono" style={{ padding: '9px 14px', color: 'var(--accent)' }}>{p.id}</td>
-                    <td style={{ padding: '9px 14px' }}>{p.name}</td>
-                    <td className="mono dim" style={{ padding: '9px 14px' }}>{p.currentVersion || '—'}</td>
-                    <td className="mono faint" style={{ padding: '9px 14px' }}>{(p.build && p.build.version) ? ('v' + p.build.version) : '—'}</td>
-                    <td className="mono dim" style={{ padding: '9px 14px', textAlign: 'center' }}>{(p.tags || []).length}</td>
-                    <td className="mono faint" style={{ padding: '9px 14px' }}>{p.repo}</td>
-                  </tr>
-                )) : <tr><td colSpan={6} className="faint mono" style={{ padding: 24, textAlign: 'center' }}>{prods ? '// sin productos' : '// pulsa «Cargar»'}</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          );
-        })()}
-
-        {/* ---- VENTAS GUMROAD (tabla como el normal) ---- */}
-        {lsub === 'gum' && (() => {
-          const sales = (gum && (gum.sales || gum.data)) || (Array.isArray(gum) ? gum : []);
-          return (
-          <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', padding: '12px 16px', borderBottom: '1px solid var(--line)' }}><div className="eyebrow" style={{ flex: 1, alignSelf: 'center' }}>ÚLTIMAS VENTAS · 販売</div><Btn icon="refresh" variant="ghost" onClick={loadGum}>Cargar</Btn></div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead><tr style={{ background: 'rgba(255,255,255,0.03)' }}>{['Fecha', 'Producto', 'Comprador', 'Precio', 'License'].map(h => <th key={h} style={{ textAlign: 'left', padding: '9px 14px', fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--tx-faint)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{h}</th>)}</tr></thead>
-              <tbody>
-                {(sales && sales.length) ? sales.map((s, i) => (
-                  <tr key={i} style={{ borderTop: '1px solid var(--line)' }}>
-                    <td className="mono dim" style={{ padding: '9px 14px' }}>{(s.created_at || s.date || '?').slice(0, 10)}</td>
-                    <td style={{ padding: '9px 14px' }}>{s.product_name || s.product || '?'}</td>
-                    <td className="mono faint" style={{ padding: '9px 14px' }}>{s.email || s.buyer || '?'}</td>
-                    <td className="mono" style={{ padding: '9px 14px', color: 'var(--codex)' }}>{s.formatted_display_price || s.price || '?'}</td>
-                    <td className="mono faint" style={{ padding: '9px 14px' }}>{s.license_key || ''}</td>
-                  </tr>
-                )) : <tr><td colSpan={5} className="faint mono" style={{ padding: 24, textAlign: 'center' }}>{gum ? '// sin ventas' : '// pulsa «Cargar»'}</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          );
-        })()}
-
-        {/* ---- TOOLS (integraciones + ping) ---- */}
-        {lsub === 'tools' && (
-          <div className="panel" style={{ padding: 18 }}>
-            <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-              <Btn icon="check" variant="ghost" onClick={checkIntegrations}>Estado de integraciones</Btn>
-              <input value={pingUrl} onChange={e => setPingUrl(e.target.value)} placeholder="https://… (ping a una URL)"
-                style={{ flex: 1, minWidth: 200, background: 'var(--bg-void)', border: '1px solid var(--line-bright)', borderRadius: 7, padding: '8px 12px', color: 'var(--tx)', fontFamily: 'var(--font-mono)', fontSize: 12, outline: 'none' }} />
-              <Btn icon="globe" variant="ghost" onClick={doPing}>📡 Ping</Btn>
-            </div>
-            <pre className="mono" style={{ whiteSpace: 'pre-wrap', fontSize: 12, color: 'var(--tx-dim)', margin: 0, minHeight: 60 }}>{tools || '// resultado de integraciones / ping'}</pre>
-          </div>
-        )}
-
-        {lsub === 'lic' && <div style={{ display: 'grid', gridTemplateColumns: '1fr 360px', gap: 20 }}>
-          <div className="panel" style={{ padding: 0, overflow: 'hidden' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-              <thead><tr style={{ background: 'rgba(255,255,255,0.03)' }}>
-                {['Key', 'Producto', 'Tipo', 'Estado', 'Email'].map((h, i) => <th key={h} style={{ textAlign: i === 0 ? 'left' : 'left', padding: '10px 14px', fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '0.08em', color: 'var(--tx-faint)', textTransform: 'uppercase' }}>{h}</th>)}
-              </tr></thead>
-              <tbody>
-                {(st && st.licenses && st.licenses.length) ? st.licenses.map((l, i) => (
-                  <tr key={i} style={{ borderTop: '1px solid var(--line)' }}>
-                    <td className="mono" style={{ padding: '9px 14px', color: 'var(--accent)' }}>{l.key}</td>
-                    <td style={{ padding: '9px 14px' }}>{l.product}</td>
-                    <td className="mono dim" style={{ padding: '9px 14px' }}>{l.type}</td>
-                    <td style={{ padding: '9px 14px' }}><Chip color={l.status === 'active' ? 'var(--codex)' : 'var(--gemini)'}>{l.status}</Chip></td>
-                    <td className="mono faint" style={{ padding: '9px 14px' }}>{l.email}</td>
-                  </tr>
-                )) : <tr><td colSpan={5} className="faint mono" style={{ padding: 24, textAlign: 'center' }}>// sin licencias</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          <div className="panel card-corner" style={{ padding: 22 }}>
-            <div className="eyebrow" style={{ marginBottom: 14 }}>CREAR LICENCIA · 発行</div>
-            {[['Producto (slug)', np, setNp], ['Email comprador', ne, setNe]].map(([l, v, set]) => (
-              <div key={l} style={{ marginBottom: 12 }}>
-                <div className="eyebrow" style={{ fontSize: 9.5, marginBottom: 5 }}>{l}</div>
-                <input value={v} onChange={e => set(e.target.value)} style={{ width: '100%', background: 'var(--bg-void)', border: '1px solid var(--line-bright)', borderRadius: 7, padding: '9px 12px', color: 'var(--tx)', fontFamily: 'var(--font-mono)', fontSize: 12, outline: 'none' }} />
-              </div>
-            ))}
-            <div style={{ marginBottom: 12 }}>
-              <div className="eyebrow" style={{ fontSize: 9.5, marginBottom: 5 }}>Tipo</div>
-              <select value={nt} onChange={e => setNt(e.target.value)} style={{ width: '100%', background: 'var(--bg-void)', border: '1px solid var(--line-bright)', borderRadius: 7, padding: '9px 12px', color: 'var(--tx)', fontFamily: 'var(--font-mono)', fontSize: 12 }}>
-                <option value="regular">regular</option><option value="extended">extended</option>
-              </select>
-            </div>
-            <Btn variant="primary" icon="key" onClick={create}>Crear licencia</Btn>
-          </div>
-        </div>}
-      </div>
-    );
-  }
-  const [provider, setProvider] = useState('lemon');
-  const provs = [
-    { k: 'lemon', label: 'Lemon Squeezy', jp: '檸檬', color: '#ffc233' },
-    { k: 'polar', label: 'Polar', jp: '極', color: '#00e5ff' },
-    { k: 'paddle', label: 'Paddle', jp: '櫂', color: '#ff70a6' },
-    { k: 'custom', label: 'Custom endpoint', jp: '独自', color: '#9dff3c' },
-  ];
   return (
-    <div style={{ padding: '34px 40px 60px', position: 'relative', zIndex: 2, maxWidth: 980 }}>
-      <Eyebrow jp="認可">LICENSING · 認可</Eyebrow>
-      <h1 style={{ fontFamily: 'var(--font-mega)', fontSize: 38, margin: '12px 0 6px' }}>
-        LICENSE <span className="neon-text-2">FORGE</span>
-      </h1>
-      <div className="dim" style={{ fontSize: 13.5, marginBottom: 22 }}>Cablea tu sistema de licencias en cada tema generado · validación de claves.</div>
-
-      <div className="panel" style={{ padding: 22, marginBottom: 20 }}>
-        <div className="eyebrow" style={{ marginBottom: 14 }}>PROVEEDOR · 提供者</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12 }}>
-          {provs.map(pr => (
-            <button key={pr.k} onClick={() => setProvider(pr.k)}
-              style={{ cursor: 'pointer', padding: '16px 14px', borderRadius: 10, textAlign: 'left', background: provider === pr.k ? 'rgba(255,255,255,0.04)' : 'transparent', border: '1px solid ' + (provider === pr.k ? pr.color + '88' : 'var(--line)'), boxShadow: provider === pr.k ? `0 0 18px ${pr.color}33` : 'none', transition: 'all 0.15s' }}>
-              <Icon name="key" size={18} style={{ color: pr.color }} />
-              <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 10 }}>{pr.label}</div>
-              <div className="jp faint" style={{ fontSize: 11 }}>{pr.jp}</div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
-        <div className="panel" style={{ padding: 22 }}>
-          <div className="eyebrow" style={{ marginBottom: 14 }}>CONFIG · 設定</div>
-          {[['Store ID', 'store_8f2a9c'], ['Product ID', 'prod_neotokyo_01'], ['API key', '••••••••••••3f7a'], ['Webhook secret', '••••••••••••']].map(([l, v]) => (
-            <div key={l} style={{ marginBottom: 12 }}>
-              <div className="eyebrow" style={{ fontSize: 9.5, marginBottom: 5 }}>{l}</div>
-              <div className="mono" style={{ background: 'var(--bg-void)', border: '1px solid var(--line-bright)', borderRadius: 7, padding: '9px 12px', fontSize: 12, color: 'var(--tx-dim)' }}>{v}</div>
+    <div>
+      {list.map(cr => (
+        <div key={cr.id} style={ui.row}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span aria-hidden="true" style={{ ...ui.icon, color: cr.color || ui.icon.color }}>{ui.glyph}</span>
+            <div style={{ flex: 1 }}>
+              <div style={ui.label}>{cr.label}</div>
+              <div style={ui.sub}>{cr.configured ? ('configurada' + (cr.via === 'oauth' ? ' · OAuth/CLI login' : cr.via === 'gh-cli' ? ' · gh CLI' : ' · API key')) : 'sin configurar'}</div>
             </div>
-          ))}
-          <Btn variant="primary" icon="check" style={{ marginTop: 6 }}>Cablear en proyecto</Btn>
-        </div>
-        <div className="panel card-corner" style={{ padding: 22 }}>
-          <div className="eyebrow" style={{ marginBottom: 14 }}>VALIDADOR · license.ts</div>
-          <div className="mono" style={{ background: 'var(--bg-void)', border: '1px solid var(--line)', borderRadius: 8, padding: 16, fontSize: 11.5, lineHeight: 1.8, color: '#cdd6f4', whiteSpace: 'pre-wrap' }}>
-            <span style={{ color: 'var(--magenta)' }}>export async function</span> <span style={{ color: 'var(--codex)' }}>validate</span>(key) {'{'}{'\n'}
-            {'  '}<span style={{ color: 'var(--magenta)' }}>const</span> r = <span style={{ color: 'var(--magenta)' }}>await</span> fetch(<span style={{ color: 'var(--gemini)' }}>API</span>, {'{'}{'\n'}
-            {'    '}body: {'{'} key, instance {'}'}{'\n'}
-            {'  }'});{'\n'}
-            {'  '}<span style={{ color: 'var(--magenta)' }}>return</span> r.valid === <span style={{ color: 'var(--cyan)' }}>true</span>;{'\n'}
-            {'}'}
+            <span aria-hidden="true" style={ui.dot(cr.configured)} />
+            <button className={ui.btn} style={ui.btnStyle} aria-expanded={edit === cr.id} onClick={() => edit === cr.id ? setEdit(null) : open(cr.id)}>{edit === cr.id ? 'Cerrar' : 'Editar'}</button>
           </div>
-          <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Icon name="check" size={15} style={{ color: 'var(--codex)' }} />
-            <span style={{ fontSize: 12, color: 'var(--codex)' }}>Validación activa · 256-bit signed</span>
-          </div>
+          {edit === cr.id && (
+            <form style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }} onSubmit={e => { e.preventDefault(); if (val.trim()) save(cr, val); }}>
+              <label htmlFor={'cred-' + cr.id} style={ui.srOnly}>{'Valor de ' + cr.label}</label>
+              <input id={'cred-' + cr.id} type="password" autoComplete="off" spellCheck={false} value={val} onChange={e => setVal(e.target.value)}
+                placeholder={cr.placeholder || 'pega la clave'} aria-invalid={!!err} aria-describedby={err ? 'cred-err-' + cr.id : undefined} className={ui.inputClass} style={ui.input} />
+              <button type="submit" className={ui.btnPri} disabled={busy || !val.trim()}>{busy ? 'Guardando…' : 'Guardar'}</button>
+              <button type="button" className={ui.btn} disabled={busy || !cr.configured} onClick={() => save(cr, '')}>Borrar</button>
+              {err && <div id={'cred-err-' + cr.id} role="alert" style={ui.error}>{err}</div>}
+            </form>
+          )}
         </div>
-      </div>
+      ))}
     </div>
   );
 }
 
-Object.assign(window, { CompareScreen, MarketScreen, SettingsScreen, LicensingScreen });
+Object.assign(window, { CompareScreen, MarketScreen, SettingsScreen });

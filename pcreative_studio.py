@@ -7952,10 +7952,8 @@ class PcreativeStudioApp(QWidget):
         self.setMinimumHeight(640)
 
         from settings_panel import SettingsPanel
-        from licensing_panel import LicensingPanel
         self.builder = PcreativeStudio()
         self.gallery = GalleryPanel()
-        self.licensing = LicensingPanel()
         self.settings = SettingsPanel()
         self.cost = _CostTrackerPanel()
         self.multi_agent = _MultiAgentPanel()
@@ -8001,7 +7999,6 @@ class PcreativeStudioApp(QWidget):
             (self.gallery,     "gallery",  "Gallery"),
             (self.cost,        "dollar",   "AI cost"),
             (self.multi_agent, "users",    "Compare"),
-            (self.licensing,   "key",      "Licensing"),
             (self.settings,    "settings", "Settings"),
         ]
         if getattr(self, "operator", None) is not None:
@@ -8183,7 +8180,6 @@ class PcreativeStudioApp(QWidget):
         "Compare":     "比較",
         "Hermes":      "司令室",
         "Market":      "市場",
-        "Licensing":   "認可",
         "Settings":    "設定",
     }
 

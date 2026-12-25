@@ -12,7 +12,6 @@ function CommandPalette({ open, onClose, onNav, projects, onOpenProject }) {
       { id: 'cost', label: 'Ver AI Cost Tracker', kind: 'nav', icon: 'dollar', jp: '費用' },
       { id: 'compare', label: 'Comparar agentes', kind: 'nav', icon: 'users', jp: '比較' },
       { id: 'market', label: 'Market Analyzer', kind: 'nav', icon: 'globe', jp: '市場' },
-      { id: 'licensing', label: 'Licensing Forge', kind: 'nav', icon: 'key', jp: '認可' },
       { id: 'settings', label: 'Theme Editor / Settings', kind: 'nav', icon: 'settings', jp: '設定' },
     ];
     const cmds = [
