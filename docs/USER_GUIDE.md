@@ -64,7 +64,7 @@ parts of starting a new template project:
   browser), embedded terminal (xterm.js + node-pty), live logs and a
   one-click GitHub push/create flow.
 - Optionally integrates your own licensing system (verify endpoint +
-  setup wizard + admin panel hooks) into every theme generated.
+  setup wizard) into every theme generated; the backend is yours.
 
 Pcreative Studio does **not** generate the actual code of your templates —
 the AI agent does. Pcreative Studio prepares the ground so the agent starts
@@ -200,8 +200,8 @@ Optional files you can add to extend Pcreative Studio to your workflow:
   (Anthropic, OpenAI, Google, OpenRouter). Permissions are auto-set to
   `0600`. The Settings panel offers a UI to populate this.
 - `~/.config/pcreative-studio/licensing.json` — URL of your own license
-  verification endpoint, admin panel base, GitHub org, Java/Kotlin
-  package ID. See §16.
+  verification endpoint, public key and issuer of its JWTs, GitHub org,
+  Java/Kotlin package ID. See §20.
 - `~/.config/pcreative-studio/known-product-slugs.txt` — one slug per line of
   your own product catalogue, used to auto-tick the "🔑 Activar
   sistema de licencias" checkbox when you start a new project with a
@@ -1830,6 +1830,52 @@ Content-Type: application/json
 …the scaffolded clients (Next.js / Laravel / WordPress / Express) will
 work. Drop-in compatible backends: Lemon Squeezy License API, Polar,
 Paddle MoR, Gumroad license verify, or your own PHP/Node endpoint.
+
+### Signed activation (WordPress and Shopify clients)
+
+The WordPress, Shopify Liquid, Hydrogen, Polaris app, Functions and
+storefront web-component clients activate once and then check the
+license offline:
+
+1. They `POST` `{ "license_key", "product", "domain" }` to
+   `license_api_url` and expect `{ "valid": true, "jwt": "<token>" }`
+   (or `{ "valid": false, "error": "…" }`).
+2. The JWT is signed with **RS256**. The client checks it with
+   `license_pubkey` and rejects it unless `iss` equals `license_issuer`,
+   the product claim is the product slug, `exp` has not passed and, for
+   licenses that are not extended, `domain` is the current host.
+3. The WordPress updater also calls `<host>/api/update` and
+   `<host>/api/download` with `product`, `version`, `key` and `domain`;
+   leave them out of your backend if you don't ship updates that way.
+
+### Your own backend and admin tools
+
+Every user runs their **own** license backend. Pcreative Studio does not
+connect to any license server or admin panel, does not create or list
+licenses and has no admin tab: issuing keys, refunds, revocations and
+sales stay in whatever backend or store you choose. All it needs is the
+client side, configured in `~/.config/pcreative-studio/licensing.json`:
+
+```json
+{
+  "license_api_url": "https://YOUR_DOMAIN/api/license/activate",
+  "license_pubkey":  "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----",
+  "license_issuer":  "YOUR_DOMAIN",
+  "github_org":      "",
+  "org_id":          "com.example"
+}
+```
+
+| Key | Used for |
+|---|---|
+| `license_api_url` | Activation / verification endpoint the generated clients call. |
+| `license_pubkey` | RS256 public key (PEM) that checks the JWTs offline. It is not secret. |
+| `license_issuer` | Expected `iss` claim of the JWTs. |
+| `github_org` | Org for the optional GitHub repo step; empty uses your own account. |
+| `org_id` | Package ID for Java/Kotlin/Flutter/Tauri stacks (`__ORG_ID__`). |
+
+Missing keys fall back to the placeholders above, so a project generated
+without this file still builds and shows where to put your values.
 
 ---
 

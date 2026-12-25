@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Pcreative Studio arranca por defecto en la UI clásica nativa (QWidgets). La web Neo-Tokyo se elige en Ajustes → Temas o con `PCREATIVE_STUDIO_WEB=1`.
+- La pestaña de administración de licencias deja de estar en la versión pública. Pcreative Studio sigue metiendo en cada proyecto el cliente de licencias genérico, que habla con el backend que monte cada usuario (URL de activación, clave pública e issuer en `licensing.json`); la guía explica qué espera ese cliente.
+- En Ajustes → Credenciales de la WebUI las claves se pegan en un campo de contraseña dentro de la propia pantalla en vez de en una ventana `prompt()` que dejaba verlas; si la clave no vale se dice por qué, y al guardar la fila se actualiza sin recargar.
 
 ### Fixed
 - Taste-Skill pide solo `design-taste-frontend`, la única skill que queda en su repo; las otras 12 que se pedían ya no existen y se ignoraban sin aviso.

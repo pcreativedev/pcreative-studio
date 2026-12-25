@@ -61,7 +61,10 @@ adopt-local / existing-repo), pick an AI provider, and Pcreative Studio:
 - 🚀 **Deploys demos** to Netlify / Vercel / Cloudflare Pages / Surge
   with one click.
 - 🔐 **Wires your own licensing system** into every generated theme
-  (Lemon Squeezy / Polar / Paddle / custom endpoint).
+  (Lemon Squeezy / Polar / Paddle / custom endpoint). Pcreative Studio
+  only ships the client that goes into each project: you run your own
+  license backend and admin tools, and point the client at them
+  (see the [user guide](docs/USER_GUIDE.md#20-optional-licensing-system)).
 - 🎨 **Theme system for the app itself** — 8 builtin themes (Dark /
   Light / Dracula / Nord / Tokyo Night / Brutalism / Linear / Soft UI),
   visual editor with live preview, **Figma DTCG import** (works with

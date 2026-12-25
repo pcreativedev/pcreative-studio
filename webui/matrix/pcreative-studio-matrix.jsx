@@ -41,7 +41,6 @@ const NAV = [
   { id: 'compare', em: '⇄', label: 'Comparar', jp: '比較' },
   { id: 'operator', em: '⌬', label: 'Operator', jp: '司令' },
   { id: 'market', em: '⊞', label: 'Market', jp: '市場' },
-  { id: 'licensing', em: '⚿', label: 'Licencias', jp: '認可' },
   { id: 'settings', em: '⚙', label: 'Ajustes', jp: '設定' },
 ];
 
@@ -1124,14 +1123,7 @@ function Settings() {
 
       <h2 className="sec" style={{ margin: '26px 0 14px' }}>⚿ Credenciales <span style={{ fontFamily: 'var(--term)', fontSize: 13, color: 'var(--tx-dim)' }}>鍵</span></h2>
       <div className="panelc" style={{ padding: '6px 18px 14px' }}>
-        {((window.__TF_DATA__ && window.__TF_DATA__.creds) || [{ id: 'anthropic', label: 'Anthropic API key', configured: false }, { id: 'openrouter', label: 'OpenRouter key', configured: false }]).map(cr => (
-          <div key={cr.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid var(--line)', fontFamily: 'var(--term)' }}>
-            <span style={{ color: 'var(--accent)', fontSize: 14, width: 16 }}>◈</span>
-            <div style={{ flex: 1 }}><div style={{ fontSize: 13.5 }}>{cr.label}</div><div style={{ fontSize: 11, marginTop: 2, color: 'var(--tx-dim)' }}>{cr.configured ? ('✓ configurada' + (cr.via === 'oauth' ? ' · OAuth/CLI login' : cr.via === 'gh-cli' ? ' · gh CLI' : ' · API key')) : 'sin configurar'}</div></div>
-            <span style={{ width: 7, height: 7, borderRadius: 99, background: cr.configured ? 'var(--accent)' : 'var(--tx-dim)', boxShadow: cr.configured ? '0 0 8px var(--accent)' : 'none' }} />
-            <button className="btn" style={{ padding: '6px 10px' }} onClick={() => { if (!(window.tfBridge && window.tfBridge.set_credential)) return; const v = prompt('Pega la ' + cr.label + ' (vacío para borrar):'); if (v === null) return; window.tfBridge.set_credential(cr.id, v).then(() => location.reload()); }}>✎ Editar</button>
-          </div>
-        ))}
+        <CredList creds={(window.__TF_DATA__ && window.__TF_DATA__.creds) || [{ id: 'anthropic', label: 'Anthropic API key', configured: false }, { id: 'openrouter', label: 'OpenRouter key', configured: false }]} ui={MK_CRED_UI} />
         <div style={{ fontSize: 11, marginTop: 12, color: 'var(--tx-dim)', fontFamily: 'var(--term)' }}>Las claves se guardan en ~/.config/pcreative-studio/keys.json (chmod 0600) · nunca en el proyecto.</div>
       </div>
 
@@ -1453,51 +1445,63 @@ function Market() {
   );
 }
 
-/* ---- Licensing (sistema real anti-nulled pcreative) ---- */
-function Licensing() {
-  const real = !!(window.tfBridge && window.tfBridge.licensing_status);
-  const [st, setSt] = useState(null);
-  const [sub, setSub] = useState('lic');
-  const [np, setNp] = useState(''); const [ne, setNe] = useState(''); const [nt, setNt] = useState('regular');
-  const [prods, setProds] = useState(null); const [gum, setGum] = useState(null); const [tools, setTools] = useState('');
-  const api = (p, m, b) => window.tfBridge.licensing_api(p, m || 'GET', b ? JSON.stringify(b) : '').then(j => { try { return JSON.parse(j); } catch (e) { return {}; } });
-  const refresh = () => { if (real) window.tfBridge.licensing_status().then(j => { try { setSt(JSON.parse(j)); } catch (e) {} }); };
-  useEffect(() => { refresh(); }, []);
-  const create = () => { if (!np.trim()) return; window.tfBridge.licensing_create(np, ne, nt).then(j => { let r = {}; try { r = JSON.parse(j); } catch (e) {} alert(r.ok ? ('✓ Licencia: ' + (r.key || '')) : ('Error: ' + (r.error || r.code))); refresh(); }); };
-  if (!real) return <div className="page fade"><div className="panelc">Licensing no disponible (sin puente).</div></div>;
+/* ---- Credenciales ---- */
+const SR_ONLY = { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clip: 'rect(0,0,0,0)', whiteSpace: 'nowrap', border: 0 };
+const MK_CRED_UI = {
+  row: { padding: '12px 0', borderBottom: '1px solid var(--line)', fontFamily: 'var(--term)' },
+  icon: { fontSize: 14, width: 16, color: 'var(--accent)' }, glyph: '◈',
+  label: { fontSize: 13.5 }, sub: { fontSize: 11, marginTop: 2, color: 'var(--tx-dim)' },
+  dot: on => ({ width: 7, height: 7, borderRadius: 99, background: on ? 'var(--accent)' : 'var(--tx-dim)', boxShadow: on ? '0 0 8px var(--accent)' : 'none' }),
+  btn: 'btn', btnPri: 'btn pri', btnStyle: { padding: '6px 10px' }, srOnly: SR_ONLY, inputClass: 'ta',
+  input: { flex: 1, minWidth: 220, minHeight: 0, height: 34 },
+  error: { width: '100%', fontSize: 11.5, color: '#ffb000' },
+};
+function CredList({ creds, ui }) {
+  const [list, setList] = useState(creds || []);
+  const [edit, setEdit] = useState(null);
+  const [val, setVal] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const B = window.tfBridge;
+  const open = id => { setEdit(id); setVal(''); setErr(''); };
+  const save = (cr, value) => {
+    if (!(B && B.set_credential)) { setErr('Sin puente con Python.'); return; }
+    setBusy(true); setErr('');
+    B.set_credential(cr.id, value).then(j => {
+      let r = {}; try { r = JSON.parse(j); } catch (e) {}
+      setBusy(false);
+      if (!r.ok) { setErr(r.error || 'No se ha podido guardar.'); return; }
+      const row = r.row && r.row.id ? r.row : { ...cr, configured: !!r.configured, via: r.configured ? 'key' : '' };
+      const orig = (creds || []).find(x => x.id === cr.id); if (orig) Object.assign(orig, row);
+      setList(l => l.map(x => x.id === cr.id ? { ...x, ...row } : x));
+      setEdit(null); setVal('');
+    });
+  };
   return (
-    <div className="page fade" style={{ maxWidth: 980 }}>
-      <h2 className="sec">⚿ Licencias <span style={{ fontFamily: 'var(--term)', fontSize: 13, color: 'var(--tx-dim)' }}>認可</span></h2>
-      <div className="panelc" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'var(--term)', fontSize: 13 }}>
-        <span style={{ width: 9, height: 9, borderRadius: 99, background: st ? (st.reachable ? 'var(--accent)' : (st.configured ? '#ffb000' : 'var(--tx-dim)')) : 'var(--tx-dim)' }} />
-        <span>{!st ? 'consultando…' : !st.configured ? 'Sin backend (config en licensing.json)' : st.reachable ? ('Backend OK · ' + (st.licenses || []).length + ' licencias · ' + (st.products || []).length + ' productos') : 'Configurado pero no responde'}</span>
-        <button className="btn" style={{ marginLeft: 'auto' }} onClick={refresh}>↻</button>
-      </div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
-        {[['lic', 'Licencias'], ['prod', 'Productos'], ['gum', 'Gumroad'], ['tools', 'Tools']].map(([k, l]) => (
-          <button key={k} className={'tag' + (sub === k ? ' on' : '')} style={{ cursor: 'pointer', color: sub === k ? 'var(--accent)' : 'var(--tx-dim)' }} onClick={() => { setSub(k); if (k === 'prod' && !prods) api('/api/products/versions').then(r => setProds(r.data)); if (k === 'gum' && !gum) api('/api/gumroad').then(r => setGum(r.data)); }}>{l}</button>
-        ))}
-      </div>
-      {sub === 'lic' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 16 }}>
-          <div className="panelc" style={{ padding: 0, overflow: 'hidden' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, fontFamily: 'var(--term)' }}>
-              <thead><tr style={{ background: 'var(--bg)' }}>{['Key', 'Producto', 'Tipo', 'Estado'].map(h => <th key={h} style={{ textAlign: 'left', padding: '10px 14px', color: 'var(--tx-dim)', borderBottom: '1px solid var(--line)' }}>{h}</th>)}</tr></thead>
-              <tbody>{(st && st.licenses && st.licenses.length) ? st.licenses.map((l, i) => <tr key={i} style={{ borderTop: '1px solid var(--line)' }}><td style={{ padding: '9px 14px', color: 'var(--accent)' }}>{l.key}</td><td style={{ padding: '9px 14px' }}>{l.product}</td><td style={{ padding: '9px 14px', color: 'var(--tx-dim)' }}>{l.type}</td><td style={{ padding: '9px 14px' }}>{l.status}</td></tr>) : <tr><td colSpan={4} style={{ padding: 22, textAlign: 'center', color: 'var(--tx-dim)' }}>// sin licencias</td></tr>}</tbody>
-            </table>
+    <div>
+      {list.map(cr => (
+        <div key={cr.id} style={ui.row}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span aria-hidden="true" style={{ ...ui.icon, color: cr.color || ui.icon.color }}>{ui.glyph}</span>
+            <div style={{ flex: 1 }}>
+              <div style={ui.label}>{cr.label}</div>
+              <div style={ui.sub}>{cr.configured ? ('configurada' + (cr.via === 'oauth' ? ' · OAuth/CLI login' : cr.via === 'gh-cli' ? ' · gh CLI' : ' · API key')) : 'sin configurar'}</div>
+            </div>
+            <span aria-hidden="true" style={ui.dot(cr.configured)} />
+            <button className={ui.btn} style={ui.btnStyle} aria-expanded={edit === cr.id} onClick={() => edit === cr.id ? setEdit(null) : open(cr.id)}>{edit === cr.id ? 'Cerrar' : 'Editar'}</button>
           </div>
-          <div className="panelc">
-            <div style={{ fontWeight: 600, marginBottom: 12, fontFamily: 'var(--term)' }}>crear licencia 発行</div>
-            <input className="ta" style={{ minHeight: 0, height: 38, marginBottom: 8 }} value={np} onChange={e => setNp(e.target.value)} placeholder="producto (slug)" />
-            <input className="ta" style={{ minHeight: 0, height: 38, marginBottom: 8 }} value={ne} onChange={e => setNe(e.target.value)} placeholder="email comprador" />
-            <select className="ta" style={{ minHeight: 0, height: 38, marginBottom: 10 }} value={nt} onChange={e => setNt(e.target.value)}><option value="regular">regular</option><option value="extended">extended</option></select>
-            <button className="btn pri" onClick={create}>⚿ Crear licencia</button>
-          </div>
+          {edit === cr.id && (
+            <form style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }} onSubmit={e => { e.preventDefault(); if (val.trim()) save(cr, val); }}>
+              <label htmlFor={'cred-' + cr.id} style={ui.srOnly}>{'Valor de ' + cr.label}</label>
+              <input id={'cred-' + cr.id} type="password" autoComplete="off" spellCheck={false} value={val} onChange={e => setVal(e.target.value)}
+                placeholder={cr.placeholder || 'pega la clave'} aria-invalid={!!err} aria-describedby={err ? 'cred-err-' + cr.id : undefined} className={ui.inputClass} style={ui.input} />
+              <button type="submit" className={ui.btnPri} disabled={busy || !val.trim()}>{busy ? 'Guardando…' : 'Guardar'}</button>
+              <button type="button" className={ui.btn} disabled={busy || !cr.configured} onClick={() => save(cr, '')}>Borrar</button>
+              {err && <div id={'cred-err-' + cr.id} role="alert" style={ui.error}>{err}</div>}
+            </form>
+          )}
         </div>
-      )}
-      {sub === 'prod' && <div className="panelc"><div style={{ display: 'flex', marginBottom: 10 }}><b style={{ flex: 1, fontFamily: 'var(--term)' }}>Productos / Versiones</b><button className="btn" onClick={() => api('/api/products/versions').then(r => setProds(r.data))}>↻</button></div><pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--term)', fontSize: 12, color: 'var(--tx-dim)', margin: 0 }}>{prods ? ((prods.products || []).map(p => '• ' + p.id + ' · ' + (p.currentVersion || '—') + ' · ' + p.repo).join('\n') || '(sin productos)') : '// cargando…'}</pre></div>}
-      {sub === 'gum' && <div className="panelc"><div style={{ display: 'flex', marginBottom: 10 }}><b style={{ flex: 1, fontFamily: 'var(--term)' }}>Ventas Gumroad</b><button className="btn" onClick={() => api('/api/gumroad').then(r => setGum(r.data))}>↻</button></div><pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--term)', fontSize: 12, color: 'var(--tx-dim)', margin: 0 }}>{gum ? JSON.stringify(gum, null, 2) : '// cargando…'}</pre></div>}
-      {sub === 'tools' && <div className="panelc"><div style={{ display: 'flex', gap: 8, marginBottom: 10 }}><button className="btn" onClick={() => api('/api/integrations/status').then(r => setTools(JSON.stringify(r.data, null, 2)))}>Estado integraciones</button></div><pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--term)', fontSize: 12, color: 'var(--tx-dim)', margin: 0, minHeight: 50 }}>{tools || '// resultado'}</pre></div>}
+      ))}
     </div>
   );
 }
@@ -1729,7 +1733,7 @@ function App() {
         else setProject({ id: r.slug, name: cfg.name, path: r.path, agent: cfg.agent, status: 'live', fresh: true, jp: '制作' });
       } else if (r && r.ok === false) alert('Error al crear: ' + (r.error || '')); });
   };
-  const titles = { gallery: '▤ Galería', new: '+ Nuevo proyecto', cost: '$ Coste de IA', compare: '⇄ Comparar agentes', operator: '⌬ Mission Control', market: '⊞ Market Analyzer', licensing: '⚿ Licencias', settings: '⚙ Ajustes', project: '▸ ' + (project ? project.name : '') };
+  const titles = { gallery: '▤ Galería', new: '+ Nuevo proyecto', cost: '$ Coste de IA', compare: '⇄ Comparar agentes', operator: '⌬ Mission Control', market: '⊞ Market Analyzer', settings: '⚙ Ajustes', project: '▸ ' + (project ? project.name : '') };
   privateNav().forEach(s => { titles[s.id] = s.em + ' ' + s.label; });
 
   return (
@@ -1765,7 +1769,6 @@ function App() {
         {route === 'operator' && <Operator />}
         {privateNav().map(s => route === s.id ? <React.Fragment key={s.id}>{s.render()}</React.Fragment> : null)}
         {route === 'market' && <Market />}
-        {route === 'licensing' && <Licensing />}
         {route === 'settings' && <Settings />}
       </div>
 

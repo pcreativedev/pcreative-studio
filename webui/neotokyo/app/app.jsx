@@ -29,7 +29,6 @@ const NAV = [
   { id: 'compare', icon: 'users', label: 'Compare', jp: '比較' },
   { id: 'operator', icon: 'rocket', label: 'Operator', jp: '司令' },
   { id: 'market', icon: 'globe', label: 'Market', jp: '市場' },
-  { id: 'licensing', icon: 'key', label: 'License', jp: '認可' },
   { id: 'settings', icon: 'settings', label: 'Settings', jp: '設定' },
 ];
 
@@ -212,7 +211,6 @@ function App() {
           {route === 'operator' && <OperatorScreen />}
           {privateScreens().map(s => route === s.id ? <React.Fragment key={s.id}>{s.render()}</React.Fragment> : null)}
           {route === 'market' && <MarketScreen />}
-          {route === 'licensing' && <LicensingScreen />}
           {route === 'settings' && <SettingsScreen />}
         </div>
       </div>

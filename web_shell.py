@@ -396,6 +396,16 @@ _CRED_SLOTS = [
 ]
 
 
+def _cred_slots() -> list:
+    slots = list(_CRED_SLOTS)
+    try:
+        import web_shell_private
+        slots.extend(web_shell_private.cred_slots())
+    except Exception:
+        pass
+    return slots
+
+
 def _creds_data() -> list:
     """Estado real de credenciales: cuenta tanto la API key (keys.json) como la
     autenticación OAuth/CLI del provider (claude/codex/gemini login). Así
@@ -420,7 +430,7 @@ def _creds_data() -> list:
             return False
 
     out = []
-    for kid, label, color in _CRED_SLOTS:
+    for kid, label, color, *extra in _cred_slots():
         configured = bool(keys.get(kid))
         via = "key" if configured else ""
         if not configured and kid in auth_provider:
@@ -441,7 +451,8 @@ def _creds_data() -> list:
             except Exception:
                 pass
         out.append({"id": kid, "label": label, "color": color,
-                    "configured": configured, "via": via})
+                    "configured": configured, "via": via,
+                    "placeholder": extra[0] if extra else ""})
     return out
 
 
@@ -494,6 +505,13 @@ def _active_preview(proj):
 
     best = max(cands, key=_rank)
     return best.get("profile"), Path(best["path"])
+
+
+def _cred_row(key_id: str) -> dict:
+    try:
+        return next((c for c in _creds_data() if c.get("id") == key_id), {})
+    except Exception:
+        return {}
 
 
 def bootstrap_data() -> dict:
@@ -1605,17 +1623,23 @@ class PcreativeStudioBridge(QObject):
         except Exception as e:
             return json.dumps({"ok": False, "error": str(e)})
 
+    def _set_extra_credential(self, key_id: str, value: str):
+        return None
+
     @pyqtSlot(str, str, result=str)
     def set_credential(self, key_id: str, value: str) -> str:
         """Guarda una API key real (keys.json, chmod 0600) y la aplica al entorno."""
         try:
+            extra = self._set_extra_credential(key_id, value)
+            if extra is not None:
+                return json.dumps(extra)
             import ai_providers as aip
             import os as _os
+            env_map = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY",
+                       "gemini": "GEMINI_API_KEY", "figma": "FIGMA_API_KEY",
+                       "openrouter": "OPENROUTER_API_KEY", "github": "GITHUB_TOKEN"}
             if (value or "").strip():
                 aip.save_key(key_id, value.strip())
-                env_map = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY",
-                           "gemini": "GEMINI_API_KEY", "figma": "FIGMA_API_KEY",
-                           "openrouter": "OPENROUTER_API_KEY", "github": "GITHUB_TOKEN"}
                 if key_id in env_map:
                     _os.environ[env_map[key_id]] = value.strip()
                 try:
@@ -1623,72 +1647,13 @@ class PcreativeStudioBridge(QObject):
                 except Exception:
                     pass
             else:
+                saved = aip.load_keys().get(key_id)
                 aip.delete_key(key_id)
-            return json.dumps({"ok": True, "id": key_id, "configured": bool(value.strip())})
-        except Exception as e:
-            return json.dumps({"ok": False, "error": str(e)})
-
-    @pyqtSlot(result=str)
-    def licensing_status(self) -> str:
-        """Estado real del sistema de licencias: si está configurado + lista de
-        licencias y productos del panel (si el backend local responde)."""
-        try:
-            from licensing_config import load as _lc
-            cfg = _lc()
-        except Exception as e:
-            return json.dumps({"configured": False, "error": str(e)})
-        configured = bool(cfg.get("panel_base")) and "YOUR_" not in str(cfg.get("panel_base", ""))
-        out = {"configured": configured, "licenses": [], "products": [], "reachable": False}
-        if not configured:
-            return json.dumps(out)
-        try:
-            from licensing_panel import _api
-            code, data = _api("/api/licenses")
-            if code in (200, 201):
-                out["reachable"] = True
-                lst = data if isinstance(data, list) else data.get("licenses", [])
-                out["licenses"] = [
-                    {"key": (l.get("key") or "")[:18] + "…", "product": l.get("product", ""),
-                     "type": l.get("type", ""), "status": l.get("status", ""),
-                     "email": l.get("email", "")}
-                    for l in (lst or [])[:50]
-                ]
-            code2, data2 = _api("/api/products/versions")
-            if code2 in (200, 201):
-                prods = data2 if isinstance(data2, list) else data2.get("products", [])
-                out["products"] = [
-                    {"slug": p.get("slug", ""), "version": p.get("version", "")}
-                    for p in (prods or [])
-                ]
-        except Exception as e:
-            out["error"] = str(e)
-        return json.dumps(out)
-
-    @pyqtSlot(str, str, str, result=str)
-    def licensing_api(self, path: str, method: str, body_json: str) -> str:
-        """Passthrough al panel de licencias local (mismos endpoints que la
-        LicensingPanel nativa): /api/products/versions, /api/gumroad,
-        /api/integrations/status, /api/tools/ping, /api/products/versions/release,
-        /api/tools/notify-update… PANEL_BASE viene de config local (gitignored)."""
-        try:
-            from licensing_panel import _api
-            body = json.loads(body_json) if (body_json or "").strip() else None
-            code, data = _api(path, method or "GET", body)
-            return json.dumps({"code": code, "data": data})
-        except Exception as e:
-            return json.dumps({"code": 0, "data": {"error": str(e)}})
-
-    @pyqtSlot(str, str, str, result=str)
-    def licensing_create(self, product: str, email: str, lic_type: str) -> str:
-        """Crea una licencia real en el panel (POST /api/licenses)."""
-        try:
-            from licensing_panel import _api
-            code, data = _api("/api/licenses", method="POST",
-                              body={"product": product, "email": email,
-                                    "type": lic_type or "regular"})
-            lic = data.get("license") if isinstance(data, dict) else None
-            key = (lic or {}).get("key") or (data or {}).get("key") or ""
-            return json.dumps({"ok": code in (200, 201), "code": code, "key": key})
+                env_var = env_map.get(key_id) or aip._env_for_key_id(key_id)
+                if env_var and saved and _os.environ.get(env_var) == saved:
+                    _os.environ.pop(env_var, None)
+            return json.dumps({"ok": True, "id": key_id, "configured": bool(value.strip()),
+                               "row": _cred_row(key_id)})
         except Exception as e:
             return json.dumps({"ok": False, "error": str(e)})
 

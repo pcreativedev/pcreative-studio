@@ -372,6 +372,8 @@ img { max-width: 100%; border-radius: 6px; }
 <li><a href="#what-gets-dropped-per-stack-family">What gets dropped per stack family</a></li>
 <li><a href="#url-templating">URL templating</a></li>
 <li><a href="#bring-your-own-backend">Bring your own backend</a></li>
+<li><a href="#signed-activation-wordpress-and-shopify-clients">Signed activation (WordPress and Shopify clients)</a></li>
+<li><a href="#your-own-backend-and-admin-tools">Your own backend and admin tools</a></li>
 </ul>
 </li>
 <li><a href="#21-configuration-files">21. Configuration files</a><ul>
@@ -476,7 +478,7 @@ parts of starting a new template project:</p>
   browser), embedded terminal (xterm.js + node-pty), live logs and a
   one-click GitHub push/create flow.</li>
 <li>Optionally integrates your own licensing system (verify endpoint +
-  setup wizard + admin panel hooks) into every theme generated.</li>
+  setup wizard) into every theme generated; the backend is yours.</li>
 </ul>
 <p>Pcreative Studio does <strong>not</strong> generate the actual code of your templates —
 the AI agent does. Pcreative Studio prepares the ground so the agent starts
@@ -635,8 +637,8 @@ with:</p>
   (Anthropic, OpenAI, Google, OpenRouter). Permissions are auto-set to
   <code>0600</code>. The Settings panel offers a UI to populate this.</li>
 <li><code>~/.config/pcreative-studio/licensing.json</code> — URL of your own license
-  verification endpoint, admin panel base, GitHub org, Java/Kotlin
-  package ID. See §16.</li>
+  verification endpoint, public key and issuer of its JWTs, GitHub org,
+  Java/Kotlin package ID. See §20.</li>
 <li><code>~/.config/pcreative-studio/known-product-slugs.txt</code> — one slug per line of
   your own product catalogue, used to auto-tick the "🔑 Activar
   sistema de licencias" checkbox when you start a new project with a
@@ -2496,6 +2498,68 @@ Content-Type: application/json
 <p>…the scaffolded clients (Next.js / Laravel / WordPress / Express) will
 work. Drop-in compatible backends: Lemon Squeezy License API, Polar,
 Paddle MoR, Gumroad license verify, or your own PHP/Node endpoint.</p>
+<h3 id="signed-activation-wordpress-and-shopify-clients">Signed activation (WordPress and Shopify clients)<a class="anchor" href="#signed-activation-wordpress-and-shopify-clients" title="Link to this section">#</a></h3>
+<p>The WordPress, Shopify Liquid, Hydrogen, Polaris app, Functions and
+storefront web-component clients activate once and then check the
+license offline:</p>
+<ol>
+<li>They <code>POST</code> <code>{ "license_key", "product", "domain" }</code> to
+   <code>license_api_url</code> and expect <code>{ "valid": true, "jwt": "&lt;token&gt;" }</code>
+   (or <code>{ "valid": false, "error": "…" }</code>).</li>
+<li>The JWT is signed with <strong>RS256</strong>. The client checks it with
+   <code>license_pubkey</code> and rejects it unless <code>iss</code> equals <code>license_issuer</code>,
+   the product claim is the product slug, <code>exp</code> has not passed and, for
+   licenses that are not extended, <code>domain</code> is the current host.</li>
+<li>The WordPress updater also calls <code>&lt;host&gt;/api/update</code> and
+   <code>&lt;host&gt;/api/download</code> with <code>product</code>, <code>version</code>, <code>key</code> and <code>domain</code>;
+   leave them out of your backend if you don't ship updates that way.</li>
+</ol>
+<h3 id="your-own-backend-and-admin-tools">Your own backend and admin tools<a class="anchor" href="#your-own-backend-and-admin-tools" title="Link to this section">#</a></h3>
+<p>Every user runs their <strong>own</strong> license backend. Pcreative Studio does not
+connect to any license server or admin panel, does not create or list
+licenses and has no admin tab: issuing keys, refunds, revocations and
+sales stay in whatever backend or store you choose. All it needs is the
+client side, configured in <code>~/.config/pcreative-studio/licensing.json</code>:</p>
+<pre><code class="language-json">{
+  &quot;license_api_url&quot;: &quot;https://YOUR_DOMAIN/api/license/activate&quot;,
+  &quot;license_pubkey&quot;:  &quot;-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----&quot;,
+  &quot;license_issuer&quot;:  &quot;YOUR_DOMAIN&quot;,
+  &quot;github_org&quot;:      &quot;&quot;,
+  &quot;org_id&quot;:          &quot;com.example&quot;
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>license_api_url</code></td>
+<td>Activation / verification endpoint the generated clients call.</td>
+</tr>
+<tr>
+<td><code>license_pubkey</code></td>
+<td>RS256 public key (PEM) that checks the JWTs offline. It is not secret.</td>
+</tr>
+<tr>
+<td><code>license_issuer</code></td>
+<td>Expected <code>iss</code> claim of the JWTs.</td>
+</tr>
+<tr>
+<td><code>github_org</code></td>
+<td>Org for the optional GitHub repo step; empty uses your own account.</td>
+</tr>
+<tr>
+<td><code>org_id</code></td>
+<td>Package ID for Java/Kotlin/Flutter/Tauri stacks (<code>__ORG_ID__</code>).</td>
+</tr>
+</tbody>
+</table>
+<p>Missing keys fall back to the placeholders above, so a project generated
+without this file still builds and shows where to put your values.</p>
 <hr />
 <h2 id="21-configuration-files">21. Configuration files<a class="anchor" href="#21-configuration-files" title="Link to this section">#</a></h2>
 <p>Under <code>~/.config/pcreative-studio/</code>:</p>

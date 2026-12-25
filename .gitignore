@@ -124,6 +124,9 @@ webui/matrix/pcreative-studio-matrix-private.jsx
 web_generator.py
 generator_dialog.py
 webui/neotokyo/app/screen-generator.jsx
+# --- Módulos privados de licencias ---
+licensing_panel.py
+webui/neotokyo/app/screen-licensing.jsx
 # --- Gateway móvil: métodos privados (Leads/Generador) ---
 api_gateway_private.py
 # --- WebUI: slots privados del puente (Leads/Generador/Scraper) ---

@@ -9,11 +9,16 @@ genéricos que el usuario debe sustituir al usar el sistema.
 Formato esperado de licensing.json:
 
     {
-      "license_api_url": "https://your-domain.com/api/license/verify",
-      "panel_base":      "https://your-domain.com/admin",
-      "panel_proxy_url": "https://your-domain.com/api/plesk/proxy.php",
-      "panel_label":     "tu panel admin"
+      "license_api_url": "https://your-domain.com/api/license/activate",
+      "license_pubkey":  "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----",
+      "license_issuer":  "your-domain.com",
+      "github_org":      "",
+      "org_id":          "com.example"
     }
+
+Cada usuario monta su propio backend de licencias; aquí solo van la URL de
+activación, la clave pública y el issuer con los que el cliente que se mete
+en los proyectos generados verifica las licencias.
 
 Tu copia privada queda fuera del repo (bloqueada por .gitignore).
 """
@@ -39,9 +44,6 @@ PLACEHOLDERS = {
     "license_pubkey": "-----BEGIN PUBLIC KEY-----\nREPLACE_WITH_YOUR_LICENSE_PUBLIC_KEY\n-----END PUBLIC KEY-----",
     # Issuer (claim `iss`) con el que tu backend firma los JWT.
     "license_issuer": "YOUR_DOMAIN",
-    "panel_base": "https://YOUR_DOMAIN/admin",
-    "panel_proxy_url": "https://YOUR_DOMAIN/api/plesk/proxy.php",
-    "panel_label": "tu panel admin",
     # Organización GitHub para los repos privados generados por el botón
     # "📦 GitHub" / Phase 3. Si vacío → se usa la cuenta personal del
     # usuario gh.
@@ -67,6 +69,5 @@ def load() -> dict[str, str]:
 
 
 def is_configured() -> bool:
-    """¿El usuario tiene config privada con valores reales? Útil para
-    decidir si mostrar el panel admin o no en la UI."""
+    """¿El usuario tiene config privada con valores reales?"""
     return CONFIG_PATH.is_file()
